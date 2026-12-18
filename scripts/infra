@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Read-only local status and audit. Never print external command output directly."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+# True means the product declares a Docker health check.
+SERVICES = {
+    "first-stage": dict(db=True, storage=False, cms=True, web=True, proxy=True),
+    "make-smeta": dict(postgres=True, directus=True, manager=True, caddy=True),
+    "monino-tools-nginx": dict(postgres=True, api=True, admin=True, user=True,
+                               pgadmin=False, letsencrypt=False, **{"reverse-proxy": False}),
+}
+PAIR = ("first-stage", "make-smeta")
+GIB = 1024 ** 3
+
+
+def run(*args):
+    try:
+        return subprocess.check_output(args, stderr=subprocess.DEVNULL, timeout=10,
+                                       text=True).strip()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return ""
+
+
+def host():
+    fs = os.statvfs(".")
+    data = dict(cpu=os.cpu_count(), load=os.getloadavg()[0],
+                disk_gib=fs.f_bavail * fs.f_frsize / GIB,
+                inode_pct=100 * fs.f_favail / fs.f_files if fs.f_files else None)
+    if platform.system() == "Linux":
+        mem = dict(re.findall(r"^(\w+):\s+(\d+) kB", Path("/proc/meminfo").read_text(), re.M))
+        for key, field in (("ram_gib", "MemTotal"), ("available_gib", "MemAvailable"),
+                           ("swap_gib", "SwapTotal"), ("swap_free_gib", "SwapFree")):
+            if field in mem:
+                data[key] = int(mem[field]) / 1024 ** 2
+    elif platform.system() == "Darwin":
+        ram = run("sysctl", "-n", "hw.memsize")
+        if ram.isdigit():
+            data["ram_gib"] = int(ram) / GIB
+        vm = run("vm_stat")
+        page = re.search(r"page size of (\d+)", vm)
+        counts = re.findall(r"Pages (?:free|inactive):\s+(\d+)", vm)
+        if page and len(counts) == 2:
+            data["available_gib"] = int(page[1]) * sum(map(int, counts)) / GIB
+        swap = run("sysctl", "-n", "vm.swapusage")
+        for name, number, unit in re.findall(r"(total|free)\s*=\s*([\d.]+)([KMG])", swap):
+            data["swap_gib" if name == "total" else "swap_free_gib"] = (
+                float(number) * 1024 ** ("KMG".index(unit) - 2))
+    return data
+
+
+def projects(stand):
+    if stand == "monino":
+        return {"monino-tools-nginx": "monino-tools-nginx"}
+    path = ROOT.parent / "make-smeta" / ".local" / (stand + "-preview") / "id"
+    stamp = path.read_text().strip()
+    if not re.fullmatch(r"d123-[0-9a-f]{10}", stamp):
+        raise ValueError
+    return dict(zip(PAIR, (stamp + "-site", stamp + "-manager")))
+
+
+def docker(names):
+    if any(os.getenv(k) for k in ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY")):
+        return {}
+    endpoint = run("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+    if endpoint not in ("unix:///var/run/docker.sock", "unix://" + str(Path.home() / ".docker/run/docker.sock")):
+        return {}
+    cli = ("docker", "--host", endpoint)
+    result = {"engine": run(*cli, "version", "--format", "{{.Server.Version}}"),
+              "compose": run(*cli, "compose", "version", "--short")}
+    if not result["engine"]:
+        return result
+    fmt = '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} ' \
+          '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.Image}}'
+    for owner, name in names.items():
+        ids = run(*cli, "ps", "-aq", "--filter", "label=com.docker.compose.project=" + name,
+                  "--filter", "label=com.docker.compose.oneoff=False").split()
+        rows = {}
+        if ids and all(re.fullmatch("[a-f0-9]{12,64}", i) for i in ids):
+            for line in run(*cli, "inspect", "--type", "container", "--format", fmt, *ids).splitlines():
+                service, state, health, image = line.split()
+                if service in SERVICES[owner]:
+                    rows[service] = [] if service in rows else [state, health, image]
+        result[owner] = rows
+    return result
+
+
+def report(data, owners, audit):
+    failed = False
+
+    def check(label, value, ok):
+        nonlocal failed
+        failed |= not ok
+        print("OK" if ok else "WARN", label, value)
+
+    def metric(source, key, minimum=0, maximum=math.inf):
+        n = source.get(key)
+        valid = type(n) in (float, int) and math.isfinite(n) and n >= 0
+        check(key, f"{n:.3f}" if valid else "unknown", valid and minimum <= n <= maximum)
+
+    machine = data.get("host", {})
+    metric(machine, "cpu", 1)
+    metric(machine, "load", maximum=machine.get("cpu") or 0)
+    metric(machine, "ram_gib", 0.01)
+    metric(machine, "available_gib", 0.5)
+    metric(machine, "swap_gib")
+    metric(machine, "swap_free_gib")
+    metric(machine, "disk_gib", 5)
+    metric(machine, "inode_pct", 10, 100)
+    runtime = data.get("docker", {})
+    for component in ("engine", "compose"):
+        version = runtime.get(component)
+        valid = isinstance(version, str) and bool(re.fullmatch(r"v?\d{1,4}(\.\d{1,4}){1,3}(-desktop\.\d+)?", version))
+        check(component, version if valid else "unknown", valid)
+    for owner in owners:
+        print(owner)
+        for service, monitored in SERVICES[owner].items():
+            row = runtime.get(owner, {}).get(service)
+            if not isinstance(row, list) or len(row) != 3:
+                check(service, "unknown", False)
+                continue
+            state, health, image = row
+            if state not in ("running", "paused", "exited", "dead", "created", "restarting", "removing"):
+                state = "unknown"
+            if health not in ("healthy", "starting", "unhealthy", "none"):
+                health = "unknown"
+            digest = re.fullmatch(r"sha256:([0-9a-f]{64})", str(image))
+            ok = state == "running" and (health == "healthy" or (not monitored and health == "none"))
+            check(service, f"{state}/{health} {digest[1][:12] if digest else 'unknown'}", ok and bool(digest))
+        metric(data.get("backup_hours", {}), owner + "_backup_hours", maximum=26)
+    return int(audit and failed)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["status", "audit"])
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--fixture", choices=["healthy", "no-docker", "low-disk", "stale"])
+    source.add_argument("--stand", choices=["docker", "content", "monino"])
+    args = parser.parse_args()
+    if args.fixture:
+        print("fixture", args.fixture)
+        folder = ROOT / "tests/fixtures"
+        data = json.loads((folder / "healthy.json").read_text())
+        if args.fixture != "healthy":
+            changes = json.loads((folder / (args.fixture + ".json")).read_text())
+            for key, value in changes.items():
+                if value is None:
+                    data.pop(key)
+                else:
+                    data[key].update(value)
+        owners = SERVICES
+    else:
+        print("local", args.stand)
+        owners = projects(args.stand)
+        ages = {}
+        for owner, name in owners.items():
+            marker = ROOT / ".local" / (name + ".success")
+            if marker.is_file():
+                try:
+                    ages[owner + "_backup_hours"] = (time.time() - int(marker.read_text())) / 3600
+                except (OSError, ValueError, OverflowError):
+                    pass
+        data = dict(host=host(), docker=docker(owners), backup_hours=ages)
+    return report(data, owners, args.command == "audit")
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, TypeError, AttributeError, OverflowError):
+        print("Invalid or unavailable local input (stand, metrics or backup timestamp)")
+        raise SystemExit(2)

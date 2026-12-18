@@ -1,6 +1,6 @@
 # Taranich Infra
 
-Здесь координируем эксплуатацию Monino Tools, 4stage и Make Smeta. Пока это локальный репозиторий планирования. Рабочий Monino Tools продолжает обслуживаться существующими скриптами.
+Здесь координируем эксплуатацию Monino Tools, 4stage и Make Smeta. Локальный аудит доступен без SSH. Рабочий Monino Tools продолжает обслуживаться существующими скриптами.
 
 ## Начало работы
 
@@ -15,5 +15,11 @@
 ## Рабочая область
 
 Держим рядом каталоги `taranich-infra`, `make-smeta`, `4stage` и `monino-tools-nginx`. Межрепозиторные ссылки рассчитаны на такое расположение. Для чтения плана достаточно этого репозитория. Если соседней папки нет, доступные сведения о ней отражены в [инвентаре](environments/production/inventory.md).
+
+## Проверка I1
+
+Из корня выполните `./scripts/infra audit --fixture healthy` с Python 3.9+. [Команды, пороги и примеры отказов](docs/runbooks/audit.md).
+
+[Общие службы](platform/README.md) · [Продукты](projects/README.md) · [Роли Ansible](ansible/README.md)
 
 [Локальные стенды](environments/local/README.md) · [История этапов](tasks/history.md)
