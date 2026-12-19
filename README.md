@@ -23,3 +23,11 @@
 [Общие службы](platform/README.md) · [Продукты](projects/README.md) · [Роли Ansible](ansible/README.md)
 
 [Локальные стенды](environments/local/README.md) · [История этапов](tasks/history.md)
+
+## Выбор релизов I4
+
+[Локальная проверка манифестов и истории версий](docs/runbooks/i4-releases.md) · [Решение о формате infra/v1](docs/decisions/0002-release-selection.md)
+
+[Ручной выбор через GitHub Actions и локальные проверки](docs/runbooks/i4-selection.md)
+
+[Локальная репетиция серверной операции и разбор отказов](docs/runbooks/i4-operation.md)

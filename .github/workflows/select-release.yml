@@ -1,0 +1,50 @@
+name: Select and verify a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Target for verification only
+        type: choice
+        required: true
+        options:
+          - local
+          - production
+      project:
+        description: Compose project
+        type: choice
+        required: true
+        options:
+          - first-stage
+          - make-smeta
+          - monino-tools-nginx
+      version:
+        description: Approved SHA-run-attempt or Monino CalVer
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    if: github.repository == 'YaroslavTaranich/taranich-infra' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: release-selection
+    env:
+      TARGET: ${{ inputs.target }}
+      PROJECT: ${{ inputs.project }}
+      VERSION: ${{ inputs.version }}
+      ALLOW_PRODUCTION_REVIEW: ${{ vars.I4_PRODUCTION_SELECTION }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Check approved selection without credentials
+        run: python3 -B scripts/select_release.py plan
+      - name: Verify the exact producer artifact without deploying
+        env:
+          GH_TOKEN: ${{ secrets.PRODUCT_ARTIFACTS_READ }}
+        run: python3 -B scripts/select_release.py verify
