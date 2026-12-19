@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""One isolated, disposable I3 rehearsal. No inherited product environment."""
+import argparse
+from contextlib import nullcontext
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import shutil
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECTS = {"monino": "monino-tools-nginx", "stage": "first-stage", "smeta": "make-smeta"}
+# Exact network membership for every service, including one-shot jobs.
+LAYOUT = {
+    "monino": {"app-network": "postgres api", "edge": "api admin user"},
+    "stage": {"data": "db db-init migrate cms web", "media": "storage storage-init cms",
+              "web_front": "web proxy", "edge": "proxy cms", "integration": "cms web"},
+    "smeta": {"backend": "postgres migrate directus", "frontend": "directus manager",
+              "edge": "manager", "integration": "manager"},
+}
+ALIASES = {"monino": {"api": "monino-api", "admin": "monino-admin", "user": "monino-user"},
+           "stage": {"proxy": "stage-proxy", "cms": "stage-cms"}, "smeta": {"manager": "smeta-manager"}}
+EDGES = {"monino": "edge-monino", "stage": "edge-4stage", "smeta": "edge-smeta"}
+BASE = {k: os.environ[k] for k in ("PATH", "HOME")}
+BASE["COMPOSE_DISABLE_ENV_FILE"] = "1"
+
+
+def check(condition, reason):
+    if not condition:
+        raise RuntimeError(reason)
+
+
+def execute(args, env=BASE, stdin=None, timeout=180):
+    try:
+        result = subprocess.run(args, input=stdin, env=env, cwd=ROOT, timeout=timeout,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("timeout " + " ".join(args[:3])) from None
+    if result.returncode:
+        # Never pass through unfiltered Docker output, config or environment.
+        reason = re.search(rb'(?:service|network|volume) "[a-z0-9_-]+" (?:depends on undefined service|refers to undefined network)', result.stderr)
+        raise RuntimeError(reason[0].decode() if reason else f"{args[1]} failed ({result.returncode})")
+    return result.stdout.decode().strip()
+
+
+def validate(product, model, project, edge, integration):
+    expected = LAYOUT[product]
+    services = model["services"]
+    check(model["name"] == project, "unexpected project")
+    check(set(services) == set(" ".join(expected.values()).split()), "unexpected services")
+    check(set(model["networks"]) == set(expected), "unexpected networks")
+    for net, members in expected.items():
+        spec = model["networks"][net]
+        actual = {s for s in services if net in services[s]["networks"]}
+        check(actual == set(members.split()), f"wrong membership: {net}")
+        if net in ("edge", "integration"):
+            check(spec.get("external") and spec["name"] == (edge if net == "edge" else integration),
+                  "unexpected external network")
+        else:
+            check(spec.get("internal") and spec["name"] == project + "_" + net, "unsafe private network")
+    for name, vol in model["volumes"].items():
+        check(vol["name"] == project + "_" + name and not vol.get("external"), "foreign volume")
+    for name, spec in services.items():
+        check(not any(spec.get(k) for k in ("ports", "build", "container_name", "network_mode", "privileged")),
+              f"unsafe service: {name}")
+        for mount in spec.get("volumes", []):
+            check(mount["type"] == "volume" and mount["source"] in model["volumes"], "unknown volume")
+        check(not any(k.startswith(("VIRTUAL_", "LETSENCRYPT_")) for k in spec.get("environment", {})),
+              "old proxy discovery enabled")
+    for service, alias in ALIASES[product].items():
+        check(alias in services[service]["networks"]["edge"]["aliases"], "missing alias " + alias)
+    if product == "monino":
+        for name in ("admin", "user"):
+            check(services[name]["depends_on"]["api"]["condition"] == "service_healthy", "API dependency")
+    if product == "smeta":
+        check("smeta-manager" in services["manager"]["networks"]["integration"]["aliases"], "integration DNS")
+
+
+def model_root(product):
+    return ROOT.parent / ("4stage" if product == "stage" else PROJECTS[product])
+
+
+class Stand:
+    def __init__(self, images):
+        self.models_by_project = {}
+        self.prefix = "ti3-" + secrets.token_hex(6)
+        self.integration = self.prefix + "-stage-smeta-integration"
+        self.edges = {p: self.prefix + "-" + n for p, n in EDGES.items()}
+        self.env = dict(BASE, INTEGRATION_NETWORK=self.integration,
+                        API_IMAGE=images+"-api:a", ADMIN_IMAGE=images+"-admin:a", USER_IMAGE=images+"-user:a",
+                        CMS_IMAGE="local-d123/cms:test", WEB_IMAGE="local-d123/web:test",
+                        CMS_MIGRATION_IMAGE="local-4stage-i2:after-arm64", MANAGER_IMAGE="local-d123/manager:test",
+                        ADMIN_EMAIL="admin@example.com", PGADMIN_EMAIL="admin@example.com",
+                        DIRECTUS_ADMIN_EMAIL="admin@example.com", ACME_EMAIL="admin@example.com",
+                        MANAGER_BASIC_AUTH_USER="manager", SITE_DOMAIN="stage.localhost", PUBLIC_PORT_SUFFIX=":38443",
+                        APP_DOMAIN="smeta.localhost", CMS_DOMAIN="cms.localhost", DIRECTUS_DOMAIN="directus.localhost",
+                        POSTGRES_DB="i2", POSTGRES_USER="i2", TELEGRAM_CHAT_ID="", TELEGRAM_BOT="")
+        for name in ("JWT_SECRET PGADMIN_PASSWORD POSTGRES_PASSWORD CMS_PASSWORD DB_ADMIN_PASSWORD "
+                     "FOURSTAGE_INTEGRATION_TOKEN GUARD_PASSWORD LEAD_SESSION_SECRET MEDIA_PASSWORD "
+                     "PAYLOAD_SECRET STORAGE_PASSWORD INITIAL_ADMIN_PASSWORD DIRECTUS_ADMIN_PASSWORD "
+                     "DIRECTUS_SECRET MANAGER_BASIC_AUTH_HASH").split():
+            self.env[name] = secrets.token_hex(32)
+
+    def compose(self, product, *args, stdin=None):
+        folder = model_root(product)
+        base = "docker-compose.yml" if product == "monino" else "compose.production.yaml"
+        cmd = ["docker", "compose", "--env-file", "/dev/null", "-p", self.prefix+"-"+product,
+               "-f", str(folder/base), "-f", str(ROOT/"projects"/PROJECTS[product]/"compose.infra.yaml"),
+               "-f", str(ROOT/"environments/local"/(product+".yaml")), *args]
+        try:
+            return execute(cmd, dict(self.env, EDGE_NETWORK=self.edges[product]), stdin)
+        except RuntimeError as err:
+            raise RuntimeError(f"{product} {args[0]}: {err}") from None
+
+    def models(self):
+        print(self.prefix, flush=True)
+        for p in PROJECTS:
+            model = json.loads(self.compose(p, "config", "--format", "json"))
+            validate(p, model, self.prefix+"-"+p, self.edges[p], self.integration)
+            self.models_by_project[p] = model
+            print(p, "OK", " ".join(model["services"]), flush=True)
+
+
+    def start(self, container, expected):
+        # Docker Desktop may leave a new container in Created on the first start.
+        template = "{{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{end}}"
+        for attempt in range(3):
+            try:
+                execute(["docker", "start", container], timeout=2)
+                break
+            except RuntimeError as error:
+                state = execute(["docker", "inspect", "-f", "{{.State.Status}}", container],timeout=10)
+                if state != "created":
+                    break
+                if attempt == 2:
+                    raise error
+        for _ in range(150):
+            status = execute(["docker", "inspect", "-f", template, container],timeout=10).split()
+            if (expected == "done" and status == ["exited", "0"] or
+                    expected == "healthy" and status == ["running", "0", "healthy"] or
+                    expected == "running" and status[0] == "running"):
+                return
+            if status[0] in ("exited", "dead", "restarting") or "unhealthy" in status:
+                raise RuntimeError(container + " " + " ".join(status))
+            time.sleep(1)
+        raise RuntimeError(container + " readiness timeout")
+
+    def seed(self):
+        # Same disposable database and static volume as API. Never attach an edge.
+        project = self.prefix+"-monino"
+        service = self.models_by_project["monino"]["services"]["api"]
+        env = "".join(k+"="+v+"\n" for k,v in service["environment"].items()).encode()
+        helper = execute(["docker","create","--pull","never","--name",project+"-seed",
+                          "--network",project+"_app-network","--volumes-from",project+"-api-1",
+                          "--env-file","/dev/stdin",service["image"],"sleep","300"], stdin=env)
+        try:
+            self.start(helper, "running")
+            execute(["docker","exec","-i",helper,"node","-"],
+                    stdin=(model_root("monino")/"fixture.js").read_bytes())
+            execute(["docker","exec",helper,"npm","run","migration:up"])
+        finally:
+            execute(["docker","rm","-f",helper])
+
+    def seed_stage(self):
+        # Use the CMS network namespace. No extra endpoint on integration.
+        env = dict(self.models_by_project["stage"]["services"]["cms"]["environment"],
+                   SITE_URL="https://stage.localhost:38443",
+                   NODE_ENV="production", REHEARSAL_PASSWORD=self.env["INITIAL_ADMIN_PASSWORD"])
+        data = "".join(k+"="+v+"\n" for k,v in env.items()).encode()
+        helper = execute(["docker","create","--pull","never","--name",self.prefix+"-fixture",
+                          "--network","container:"+self.prefix+"-stage-cms-1",
+                          "--env-file","/dev/stdin","-w","/workspace/apps/cms",
+                          "local-d123/fixture:test","node","--import","tsx","fixture.mjs"], stdin=data)
+        try:
+            execute(["docker","cp",str(model_root("stage")/"deploy/fixture.mjs"),
+                     helper+":/workspace/apps/cms/fixture.mjs"])
+            self.start(helper, "done")
+        finally:
+            execute(["docker","rm","-f",helper])
+
+    def copy_inputs(self, project, service, container):
+        # Keep host shares out of the rehearsal. Copy only the release inputs
+        # into the writable layer before the first start.
+        root = model_root(project)
+        def copy(source, target):
+            execute(["docker", "cp", str(source), container+":"+target], timeout=20)
+        if (project, service) == ("stage", "db-init"):
+            with tempfile.TemporaryDirectory() as tmp:
+                for path in ("deploy/guard.sql", "scripts/lead-limit.sql"):
+                    shutil.copy(root/path, tmp)
+                copy(tmp, "/init")
+        elif (project, service) == ("stage", "proxy"):
+            copy(root/"deploy/nginx.conf", "/etc/nginx/conf.d/default.conf")
+        elif (project, service) == ("smeta", "migrate"):
+            with tempfile.TemporaryDirectory() as tmp:
+                for path in (root/"database").glob("[0-9][0-9][0-9]_*.sql"):
+                    shutil.copy(path, tmp)
+                copy(tmp, "/migrations")
+            copy(root/"deploy/apply-migrations.sh", "/usr/local/bin/apply-migrations")
+
+    def exercise(self, proxy=None):
+        for p in ("smeta", "stage", "monino"):
+            services = self.models_by_project[p]["services"]
+            self.compose(p, "up", "--no-start", "--no-build", "--pull", "never")
+            pending = set(services)
+            while pending:
+                ready = sorted(s for s in pending if not pending.intersection(services[s].get("depends_on", {})))
+                check(ready, "dependency cycle")
+                for service in ready:
+                    print("starting", p, service, flush=True)
+                    if p == "monino" and service == "api":
+                        self.seed()
+                    if p == "stage" and service == "web":
+                        self.seed_stage()
+                    mode = "healthy" if "healthcheck" in services[service] else "running" if service == "storage" else "done"
+                    container = f"{self.prefix}-{p}-{service}-1"
+                    self.copy_inputs(p, service, container)
+                    self.start(container, mode)
+                    pending.remove(service)
+        networks = {edge: {self.prefix+"-"+p+"-"+s+"-1" for s in ALIASES[p]}
+                    for p, edge in self.edges.items()}
+        if proxy:
+            for members in networks.values():
+                members.add(proxy)
+        networks[self.integration] = {self.prefix+"-"+s+"-1" for s in
+                                      ("stage-web", "stage-cms", "smeta-manager")}
+        for edge, expected in networks.items():
+            names = execute(["docker", "network", "inspect", edge, "--format",
+                             "{{range .Containers}}{{println .Name}}{{end}}"]).split()
+            check(set(names) == expected, edge+" membership")
+        # Check the actual network attachments after startup, not just the YAML.
+        for p, layout in LAYOUT.items():
+            model = self.models_by_project[p]
+            for service, spec in model["services"].items():
+                if "healthcheck" not in spec and service != "storage":
+                    continue
+                container = f"{self.prefix}-{p}-{service}-1"
+                attached = execute(["docker", "inspect", "-f",
+                                    "{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}",
+                                    container]).split()
+                expected = {model["networks"][n]["name"] for n, members in layout.items()
+                            if service in members.split()}
+                check(set(attached) == expected, container+" network drift")
+        for p, service in (("stage","cms"), ("stage","web")):
+            self.compose(p, "exec", "-T", service, "node", "-e",
+                         "fetch('http://smeta-manager:3000/api/health',{redirect:'error',"
+                         "signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1))")
+        print("OK: exact network membership, web and cms reach Manager", flush=True)
+
+    def run(self, routes=False, switch=False):
+        check(not any(os.getenv(k) for k in ("DOCKER_HOST","DOCKER_CONTEXT","DOCKER_TLS_VERIFY")),
+              "Docker override refused")
+        endpoint = execute(["docker","context","inspect","--format","{{.Endpoints.docker.Host}}"])
+        check(endpoint in ("unix:///var/run/docker.sock", "unix://"+BASE["HOME"]+"/.docker/run/docker.sock"),
+              "local Docker socket required")
+        self.env["DOCKER_HOST"] = endpoint
+        BASE["DOCKER_HOST"] = endpoint
+        for cmd in (["ps","-a","--format","{{.Names}}"],["network","ls","--format","{{.Name}}"],
+                    ["volume","ls","-q"]):
+            check(self.prefix not in execute(["docker", *cmd]), "name collision")
+        created, started, errors = [], [], []
+        try:
+            for name in [*self.edges.values(), self.integration]:
+                created.append(execute(["docker","network","create","--internal","--label",
+                                        "infra.rehearsal="+self.prefix,name]))
+            scope = nullcontext()
+            if routes:
+                from i3_proxy import local_proxy
+                scope = local_proxy(self, execute, switch=switch)
+            with scope as proxy:
+                started.extend(PROJECTS)
+                self.exercise(proxy)
+        except RuntimeError:
+            for p in started:
+                try:
+                    status = self.compose(p,"ps","-a","--format","{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}")
+                    print(p, status, flush=True)
+                except RuntimeError:
+                    pass
+            raise
+        finally:
+            for p in reversed(started):
+                try:
+                    self.compose(p, "down", "--volumes", "--timeout", "5")
+                except RuntimeError:
+                    errors.append(p)
+            for network in created:
+                try:
+                    execute(["docker","network","rm",network])
+                except RuntimeError:
+                    errors.append(network[:12])
+            for cmd in (["ps","-a","--format","{{.Names}}"],["network","ls","--format","{{.Name}}"],
+                        ["volume","ls","-q"]):
+                if self.prefix in execute(["docker", *cmd]):
+                    errors.append(cmd[0])
+            if errors:
+                print("Cleanup incomplete:", self.prefix, *errors, file=sys.stderr)
+            else:
+                print("Cleanup OK", self.prefix)
+        check(not errors, "cleanup incomplete")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=("config","test","routes","switch"), nargs="?", default="config")
+    parser.add_argument("--images", default="monino-i2-local")
+    args = parser.parse_args()
+    if not re.fullmatch("monino-i2-[a-z0-9]+", args.images):
+        parser.error("expected local Monino image prefix")
+    try:
+        stand = Stand(args.images)
+        stand.models()
+        if args.action != "config":
+            stand.run(routes=args.action in ("routes", "switch"), switch=args.action == "switch")
+    except (RuntimeError, OSError, KeyError, ValueError) as error:
+        sys.exit(str(error))

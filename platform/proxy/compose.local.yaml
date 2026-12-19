@@ -1,0 +1,30 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    pull_policy: never
+    environment:
+      HTTPS_PORT: ${PUBLIC_HTTPS:-${HTTPS_PORT:?}}
+      MONINO_HTTPS_PORT: ${PUBLIC_MONINO_HTTPS:-${HTTPS_PORT:?}}
+      MANAGER_BASIC_AUTH_HASH: ${MANAGER_BASIC_AUTH_HASH:?}
+    ports:
+      - "127.0.0.1:${HTTP_PORT:?}:80"
+      - "127.0.0.1:${HTTPS_PORT:?}:443"
+    tmpfs:
+      - /data
+      - /config
+    networks: [listener, monino, stage, smeta]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header='Host: check.invalid' http://127.0.0.1/"]
+      interval: 2s
+      retries: 10
+networks:
+  listener: {}
+  monino:
+    external: true
+    name: ${MONINO_EDGE:?}
+  stage:
+    external: true
+    name: ${STAGE_EDGE:?}
+  smeta:
+    external: true
+    name: ${SMETA_EDGE:?}

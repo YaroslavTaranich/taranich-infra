@@ -1,0 +1,8 @@
+# Reuse the product's external edge and integration networks and internal Nginx.
+services:
+  migrate:
+    build: !reset null
+  cms:
+    build: !reset null
+  web:
+    build: !reset null

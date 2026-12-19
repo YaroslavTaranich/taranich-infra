@@ -1,0 +1,20 @@
+services:
+  postgres:
+    healthcheck: {interval: 2s}
+  api:
+    healthcheck: {interval: 2s}
+    environment:
+      CORS_ORIGINS: https://admin.monino.localhost${PUBLIC_PORT_SUFFIX:-},https://monino.localhost${PUBLIC_PORT_SUFFIX:-}
+  user:
+    healthcheck: {interval: 2s}
+    environment:
+      INTERNAL_API_URL: http://api:3000/
+      NEXT_PUBLIC_API_URL: http://api:3000/
+      HOST: http://user:3000/
+  admin:
+    healthcheck: {interval: 2s}
+    environment:
+      REACT_APP_API_URL: http://api:3000
+networks:
+  app-network:
+    internal: true

@@ -1,0 +1,22 @@
+# Apply directly over compose.production.yaml, without the shared Caddy overlay.
+services:
+  caddy: !reset null
+  manager:
+    environment:
+      FOURSTAGE_INTEGRATION_TOKEN: ${FOURSTAGE_INTEGRATION_TOKEN:?Set integration token}
+    networks:
+      edge:
+        aliases: [smeta-manager]
+      integration:
+        aliases: [smeta-manager]
+
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:?Set edge-smeta network}
+  integration:
+    external: true
+    name: ${INTEGRATION_NETWORK:?Set stage-smeta-integration network}
+volumes:
+  caddy_data: !reset null
+  caddy_config: !reset null

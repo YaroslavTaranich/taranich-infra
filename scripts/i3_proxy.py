@@ -1,0 +1,99 @@
+"""Local-only Caddy lifecycle for the disposable I3 stand."""
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+PROXY = ROOT / "platform/proxy"
+
+
+def ports():
+    with socket.socket() as http, socket.socket() as https:
+        for sock in (http, https):
+            sock.bind(("127.0.0.1", 0))
+        return str(http.getsockname()[1]), str(https.getsockname()[1])
+
+
+def proxy_config(stand, execute, password, switch=False):
+    http, https = ports()
+    env = {k: stand.env[k] for k in ("HOME", "PATH", "COMPOSE_DISABLE_ENV_FILE", "DOCKER_HOST")
+           if k in stand.env}
+    hashed = execute(["htpasswd", "-niB", "-C", "10", "manager"], stdin=(password+"\n").encode())
+    env.update(HTTP_PORT=http, HTTPS_PORT=https, MANAGER_BASIC_AUTH_HASH=hashed.split(":", 1)[1])
+    env.update({p.upper()+"_EDGE": net for p, net in stand.edges.items()})
+    if switch:
+        from i3_switch import allocate_ports
+        env.update(allocate_ports())
+        http, https = env["HTTP_PORT"], env["HTTPS_PORT"]
+    name = stand.prefix+"-proxy"
+    cmd = ["docker", "compose", "--env-file", "/dev/null", "-p", name, "-f", str(PROXY/"compose.local.yaml")]
+    model = json.loads(execute([*cmd, "config", "--format", "json"], env))
+    validate_proxy(model, name, stand.edges, http, https)
+    return cmd, env
+
+
+def validate_proxy(model, name, edges, http, https):
+    service = model["services"]["caddy"]
+    expected = {("127.0.0.1", http, 80), ("127.0.0.1", https, 443)}
+    actual = {(p["host_ip"], p["published"], p["target"]) for p in service["ports"]}
+    if (model["name"] != name or set(model["services"]) != {"caddy"} or
+            actual != expected or len(service["ports"]) != 2 or
+            set(service["networks"]) != set(edges) | {"listener"} or
+            any(service.get(k) for k in ("volumes", "privileged", "network_mode", "build"))):
+        raise RuntimeError("Unsafe local proxy configuration")
+    for p, edge in edges.items():
+        spec = model["networks"][p]
+        if spec["name"] != edge or not spec.get("external"):
+            raise RuntimeError("Wrong proxy edge")
+    listener = model["networks"]["listener"]
+    if listener.get("external") or listener["name"] != name+"_listener":
+        raise RuntimeError("Shared listener network")
+
+
+@contextmanager
+def local_proxy(stand, execute, switch=False):
+    password = secrets.token_hex(20)
+    cmd, env = proxy_config(stand, execute, password, switch)
+    https = env["HTTPS_PORT"]
+    stand.env["PUBLIC_PORT_SUFFIX"] = ":" + env.get("PUBLIC_HTTPS", https)
+    name = stand.prefix+"-proxy-caddy-1"
+    print(f"Local Caddy HTTP {env['HTTP_PORT']} HTTPS {https}", flush=True)
+    try:
+        execute([*cmd, "up", "--no-start", "--no-build", "--pull", "never"], env)
+        execute(["docker", "cp", str(PROXY/"Caddyfile"), name+":/etc/caddy/Caddyfile"])
+        stand.start(name, "healthy")
+        execute(["docker", "exec", name, "caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
+        cert = execute(["docker", "exec", name, "cat", "/data/caddy/pki/authorities/local/root.crt"])
+
+        def probe(preflight, old=None):
+            payload = dict(http=env["HTTP_PORT"], https=https, password=password,
+                           ca=cert+"\n", preflight=preflight)
+            client_env = {k: os.environ[k] for k in ("HOME", "PATH", "TMPDIR") if k in os.environ}
+            if old:
+                payload.update(old=old, prefix=stand.prefix, editor=stand.env["INITIAL_ADMIN_PASSWORD"])
+                client_env["DOCKER_HOST"] = env["DOCKER_HOST"]
+            result = subprocess.run(["node", "tests/i3-routes.mjs"], cwd=ROOT, timeout=150,
+                                    input=json.dumps(payload).encode(),
+                                    env=client_env)
+            if result.returncode:
+                raise RuntimeError("Local Caddy route checks failed")
+
+        probe(True)
+        yield name
+        if switch:
+            from i3_switch import legacy
+            with legacy(stand, execute, env) as old:
+                probe(False, old)
+        else:
+            probe(False)
+        rows = stand.compose("smeta", "exec", "-T", "postgres", "psql", "-XAt", "-U", "i2", "-d", "i2",
+                             "-c", "SELECT count(*) FROM website_estimate_requests")
+        if rows != "2":
+            raise RuntimeError("Unexpected number of synthetic leads")
+        print("OK: exactly two synthetic leads", flush=True)
+    finally:
+        execute([*cmd, "down", "--volumes", "--timeout", "5"], env)

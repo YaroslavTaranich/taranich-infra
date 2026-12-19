@@ -1,0 +1,38 @@
+# Remove discovery metadata so a running nginx-proxy cannot claim these apps.
+x-private: &private
+  VIRTUAL_HOST: !reset null
+  VIRTUAL_PORT: !reset null
+  VIRTUAL_PROTO: !reset null
+  LETSENCRYPT_HOST: !reset null
+  LETSENCRYPT_EMAIL: !reset null
+
+services:
+  reverse-proxy: !reset null
+  letsencrypt: !reset null
+  pgadmin: !reset null
+  postgres:
+    container_name: !reset null
+  api:
+    environment: *private
+    networks:
+      edge:
+        aliases: [monino-api]
+  admin:
+    depends_on: !override
+      api: {condition: service_healthy}
+    environment: *private
+    networks: !override
+      edge:
+        aliases: [monino-admin]
+  user:
+    depends_on: !override
+      api: {condition: service_healthy}
+    environment: *private
+    networks: !override
+      edge:
+        aliases: [monino-user]
+
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:?Set edge-monino network}

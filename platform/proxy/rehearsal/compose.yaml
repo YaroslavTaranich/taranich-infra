@@ -1,0 +1,37 @@
+# Disposable legacy listeners, never attach the host Docker socket.
+services:
+  nginx:
+    image: nginx:alpine
+    pull_policy: never
+    entrypoint: ["sleep", "1800"]
+    tmpfs: [/run]
+    ports:
+      - "127.0.0.1:${OLD_MONINO_HTTP:?}:80"
+      - "127.0.0.1:${OLD_MONINO_HTTPS:?}:443"
+    networks: [listener, monino]
+  shared:
+    image: caddy:2-alpine
+    pull_policy: never
+    tmpfs: [/data, /config]
+    environment:
+      SITE_DOMAIN: stage.localhost
+      CMS_DOMAIN: cms.localhost
+      APP_DOMAIN: smeta.localhost
+      PUBLIC_PORT_SUFFIX: ":${PUBLIC_HTTPS:?}"
+      MANAGER_BASIC_AUTH_USER: manager
+      MANAGER_BASIC_AUTH_HASH: ${MANAGER_BASIC_AUTH_HASH:?}
+    ports:
+      - "127.0.0.1:${OLD_HTTP:?}:80"
+      - "127.0.0.1:${OLD_HTTPS:?}:443"
+    networks: [listener, stage, smeta]
+networks:
+  listener: {}
+  monino:
+    external: true
+    name: ${MONINO_EDGE:?}
+  stage:
+    external: true
+    name: ${STAGE_EDGE:?}
+  smeta:
+    external: true
+    name: ${SMETA_EDGE:?}

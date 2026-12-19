@@ -1,0 +1,16 @@
+services:
+  migrate:
+    environment:
+      INITIAL_ADMIN_EMAIL: editor@example.com
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:?Disposable database only}
+  db-init:
+    volumes: !reset []
+  proxy:
+    volumes: !reset []
+    healthcheck: {interval: 2s}
+  db:
+    healthcheck: {interval: 2s}
+  web:
+    healthcheck: {interval: 2s}
+  cms:
+    healthcheck: {interval: 2s}

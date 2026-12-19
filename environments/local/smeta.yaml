@@ -1,0 +1,12 @@
+networks:
+  frontend:
+    internal: true
+services:
+  migrate:
+    volumes: !reset []
+  postgres:
+    healthcheck: {interval: 2s}
+  directus:
+    healthcheck: {interval: 2s}
+  manager:
+    healthcheck: {interval: 2s}

@@ -1,0 +1,102 @@
+{
+	admin off
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+	servers {
+		strict_sni_host
+	}
+}
+
+(defaults) {
+	encode zstd gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+	}
+}
+
+(client) {
+	header_up -Forwarded
+	header_up X-Real-IP {remote_host}
+	header_up X-Forwarded-For {remote_host}
+	header_up X-Forwarded-Proto https
+	header_up X-Forwarded-Host {http.request.hostport}
+}
+
+http://monino.localhost, http://admin.monino.localhost, http://api.monino.localhost {
+	redir https://{host}:{$MONINO_HTTPS_PORT}{uri} 308
+}
+
+http://stage.localhost, http://www.stage.localhost, http://cms.localhost, http://smeta.localhost {
+	redir https://{host}:{$HTTPS_PORT}{uri} 308
+}
+
+monino.localhost {
+	import defaults
+	reverse_proxy monino-user:3000 {
+		import client
+	}
+}
+
+admin.monino.localhost {
+	import defaults
+	reverse_proxy monino-admin:80 {
+		import client
+	}
+}
+
+api.monino.localhost {
+	import defaults
+	reverse_proxy monino-api:3000 {
+		import client
+	}
+}
+
+www.stage.localhost {
+	import defaults
+	redir https://stage.localhost:{$HTTPS_PORT}{uri} permanent
+}
+
+stage.localhost {
+	import defaults
+	reverse_proxy stage-proxy:8080 {
+		import client
+	}
+}
+
+cms.localhost {
+	import defaults
+	reverse_proxy stage-cms:3000 {
+		import client
+	}
+}
+
+smeta.localhost {
+	import defaults
+	@integration path /api/integration /api/integration/*
+	handle @integration {
+		respond 404
+	}
+	handle {
+		basic_auth {
+			manager {$MANAGER_BASIC_AUTH_HASH}
+		}
+		reverse_proxy smeta-manager:3000 {
+			import client
+			header_up -Authorization
+		}
+	}
+}
+
+http://check.invalid {
+	@local remote_ip 127.0.0.1
+	respond @local "ok" 200
+	respond 404
+}
+
+:80 {
+	respond 404
+}
