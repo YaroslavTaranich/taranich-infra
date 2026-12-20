@@ -31,3 +31,9 @@
 [Ручной выбор через GitHub Actions и локальные проверки](docs/runbooks/i4-selection.md)
 
 [Локальная репетиция серверной операции и разбор отказов](docs/runbooks/i4-operation.md)
+
+## Резервирование I5
+
+[Локальный WebDAV, шифрование и проверка трёх архивов](docs/runbooks/i5-backups.md) · [Решение о составе комплекта](docs/decisions/0005-backup-sets.md) · [Сроки хранения и лимиты места](docs/decisions/0006-backup-retention.md)
+
+[Передача расписания и автономное восстановление каждого продукта](docs/runbooks/i5-restore.md)

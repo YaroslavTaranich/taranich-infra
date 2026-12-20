@@ -109,6 +109,12 @@ class Operations(unittest.TestCase):
         last = json.loads((self.state/"alerts.jsonl").read_text().splitlines()[-1])
         self.assertEqual(last["outcome"], expected)
 
+    def test_unconfirmed_writer_resume_blocks_release(self):
+        self.state.mkdir(mode=0o700)
+        (self.state/"i5-frozen.json").touch()
+        self.fail(self.a, "blocked")
+        self.assertFalse(self.runtime.events)
+
     def test_host_lock_across_processes(self):
         code = """from operation import host_lock, Busy
 from pathlib import Path

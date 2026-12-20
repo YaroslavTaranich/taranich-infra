@@ -134,6 +134,7 @@ def operate(root, catalog, request, runtime, *, rollback=False):
         current = None
         try:
             log(phase)
+            require(not os.path.lexists(root/"i5-frozen.json"), "check backup writer state")
             require(not pending.exists() and not pending.is_symlink(), "operator reconciliation required")
             require(runtime.project == project and approved(candidate) == request, "wrong selection")
             data = status(root)
