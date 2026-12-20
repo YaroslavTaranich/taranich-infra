@@ -10,7 +10,7 @@ import threading
 import time
 
 from test_monitor import healthy
-from monitor_history import History
+from monitor_history import EDGES, History
 from monitor_web import panel
 from release_manifest import require
 
@@ -48,7 +48,7 @@ if __name__ == "__main__":
             sample["host"]["inode_pct"] = 81-i//7
             sample["bundles"] = i not in (7,8,19)
             db.collect(sample, now-1200+i*60)
-        db.record("observer", {"edge.https":"ok"}, {}, now)
+        db.record("observer", dict.fromkeys(EDGES, "ok"), {}, now)
         password = secrets.token_urlsafe(24)
         with panel(db, password, 0) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)

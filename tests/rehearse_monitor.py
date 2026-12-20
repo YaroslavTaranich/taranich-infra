@@ -57,6 +57,13 @@ class Stand(i3["Stand"]):
             super().exercise(name)
             before = self.counts()
             port = int(env["HTTPS_PORT"])
+            if self.faults:
+                from monitor_faults import rehearse
+                self.run_command = i3["execute"]
+                rehearse(self, port, cert, password)
+                require(before == self.counts() == "0|0", "unexpected lead or event")
+                print("OK: zero leads and events", flush=True)
+                return
             if self.collect_history:
                 self.collect(port, cert, password)
                 require(before == self.counts() == "0|0", "unexpected lead or event")
@@ -80,7 +87,9 @@ class Stand(i3["Stand"]):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--images", required=True)
-    parser.add_argument("--collect", action="store_true", help="record local history without fault injection")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--faults", action="store_true", help="isolated I6.3 rehearsal")
+    mode.add_argument("--collect", action="store_true", help="record local history without fault injection")
     parser.add_argument("--samples", type=int, default=0, help="0 runs until Ctrl-C")
     parser.add_argument("--interval", type=int, default=60)
     args = parser.parse_args()
@@ -95,6 +104,7 @@ if __name__ == "__main__":
         try:
             stand = Stand(args.images)
             stand.collect_history = args.collect
+            stand.faults = args.faults
             stand.interval, stand.samples = args.interval, args.samples
             stand.root = Path(tmp)/"host"
             stand.dav = b.LocalDAV(server.server_port)

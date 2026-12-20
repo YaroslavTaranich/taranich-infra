@@ -43,14 +43,64 @@ class HistoryTests(unittest.TestCase):
     def test_observer_lives_without_new_host_data(self):
         self.db.collect(healthy(), 100)
         self.assertTrue(self.db.snapshot(100)["sources"]["observer"]["stale"])
-        with patch.object(mh, "https", side_effect=[(True, 7200), OSError(), (True, 7200)]):
+        with patch.object(mh, "https", return_value=(True, 7200)):
             for stamp in (270, 280, 281):
                 self.db.probe(1, "", stamp)
         self.assertFalse(self.db.snapshot(280)["sources"]["host"]["stale"])
         result = self.db.snapshot(281)
         self.assertTrue(result["sources"]["host"]["stale"])
         self.assertFalse(result["sources"]["observer"]["stale"])
-        self.assertEqual([e["current"] for e in result["events"]], ["ok", "failed"])
+        self.assertEqual(result["diagnosis"], "collector")
+        self.assertEqual([(e["signal"],e["current"]) for e in result["events"]],
+                         [("collector.heartbeat", "failed")])
+
+    def test_isolated_integration_requires_healthy_routes(self):
+        self.db.collect(dict(healthy(), bundles=False), 1)
+        self.db.record("observer", dict.fromkeys(mh.EDGES, "ok"), {}, 2)
+        self.assertEqual(self.db.snapshot(2)["diagnosis"], "integration")
+        self.db.collect(dict(healthy(), bundles=False, **{"stage.localhost": (False, 7200)}), 3)
+        self.assertEqual(self.db.snapshot(3)["diagnosis"], "attention")
+
+    def test_partial_outage_and_no_observer(self):
+        self.db.collect(healthy(), 1)
+        states = dict.fromkeys(mh.EDGES, "ok")
+        states["edge.smeta"] = "failed"
+        self.db.record("observer", states, {}, 2)
+        self.assertEqual(self.db.snapshot(2)["diagnosis"], "partial")
+        self.assertEqual(self.db.snapshot(182)["diagnosis"], "inconclusive")
+        self.assertEqual(self.db.snapshot(183)["diagnosis"], "no_observer")
+
+    def test_unreachable_only_after_missing_heartbeat(self):
+        with patch.object(mh, "https", side_effect=OSError):
+            self.db.probe(1, "", 1)
+            self.assertEqual(self.db.snapshot(1)["diagnosis"], "no_baseline")
+            self.db.collect(healthy(), 2)
+            self.db.probe(1, "", 3)
+            self.assertEqual(self.db.snapshot(3)["diagnosis"], "edge")
+            self.db.probe(1, "", 183)
+            self.db.probe(1, "", 184)
+            self.assertEqual(self.db.snapshot(184)["diagnosis"], "unreachable")
+        self.db.collect(healthy(), 185)
+        with patch.object(mh, "https", return_value=(True, 7200)):
+            self.db.probe(1, "", 186)
+        recovered = self.db.snapshot(186)
+        self.assertEqual(recovered["diagnosis"], "normal")
+        for key in mh.EDGES:
+            self.assertEqual([e["current"] for e in recovered["events"] if e["signal"] == key],
+                             ["ok", "failed"])
+
+    def test_recovery_waits_for_observer_confirmation(self):
+        self.db.collect(healthy(), 10)
+        self.db.record("observer", dict.fromkeys(mh.EDGES, "ok"), {}, 191)
+        self.db.collect(healthy(), 192)
+        self.assertEqual(self.db.snapshot(192)["diagnosis"], "attention")
+        self.db.record("observer", dict.fromkeys(mh.EDGES, "ok"), {}, 193)
+        self.assertEqual(self.db.snapshot(193)["diagnosis"], "normal")
+
+    def test_operator_coverage(self):
+        guide = (mh.ROOT.parents[1]/"docs/runbooks/i6-incidents.md").read_text()
+        for signal in mh.SIGNALS["host"] | set(mh.EDGES) | {"collector.heartbeat"}:
+            self.assertIn(signal, guide)
 
     def test_age_and_row_limits(self):
         with patch.object(mh, "MAX_SAMPLES", 3), patch.object(mh, "MAX_EVENTS", 2):

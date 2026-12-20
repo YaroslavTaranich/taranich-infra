@@ -1,4 +1,5 @@
 """Bounded I6 telemetry. Never persist the raw probe sample."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import json
@@ -13,7 +14,9 @@ from monitor import evaluate, https, ROUTES, ROUTE_KEYS
 from release_manifest import require
 
 ROOT = Path(__file__).resolve().parents[1]/".local"/"i6"
-SIGNALS = {"host": set(evaluate({})["signals"]), "observer": {"edge.https"}}
+EDGES = {"edge.https": "stage.localhost", "edge.monino": "monino.localhost",
+         "edge.smeta": "smeta.localhost"}
+SIGNALS = {"host": set(evaluate({})["signals"]), "observer": set(EDGES)}
 MAX_SAMPLES = 10080
 MAX_EVENTS = 2000
 RETENTION = 7*86400
@@ -35,6 +38,31 @@ def metrics(sample):
         values["tls."+name] = sample.get(name, (None, None))[1]
     return {k: round(v, 3) for k, v in values.items()
             if type(v) in (int, float) and math.isfinite(v) and 0 <= v < 10**12}
+
+
+def diagnosis(sources):
+    host, observer = sources["host"], sources["observer"]
+    if observer["stale"]:
+        return "no_observer"
+    edges = [observer["signals"].get(key) for key in EDGES]
+    if host["stale"]:
+        if not host["at"]:
+            return "no_baseline"
+        if all(value == "failed" for value in edges):
+            return "unreachable"
+        if all(value == "ok" for value in edges):
+            return "collector"
+        return "inconclusive"
+    if all(value == "failed" for value in edges):
+        return "edge"
+    if not all(value == "ok" for value in edges):
+        return "partial"
+    states = host["signals"]
+    if (states.get("integration.bundles") == "failed"
+            and all(states.get("https."+name) == "ok" for name in ROUTES)):
+        return "integration"
+    confirmed = observer["signals"].get("collector.heartbeat") == "ok"
+    return "normal" if confirmed and all(v == "ok" for v in states.values()) else "attention"
 
 
 class History:
@@ -72,6 +100,11 @@ class History:
                              (source,)).fetchone()
             require(not row or row[0] < at, "clock did not advance")
             previous = json.loads(row[1]) if row else {}
+            if source == "observer":
+                last = db.execute("SELECT max(at) FROM samples WHERE source='host'").fetchone()[0]
+                pulse = ("unknown" if last is None or last > at else
+                         "failed" if at-last > STALE else "ok")
+                states = dict(states, **{"collector.heartbeat": pulse})
             for signal, after in states.items():
                 before = previous.get(signal)
                 if before != after and (before or after != "ok"):
@@ -93,12 +126,17 @@ class History:
         self.record("host", evaluate(sample)["signals"], metrics(sample), now)
 
     def probe(self, port, ca, now=None):
-        try:
-            ok, _ = https("stage.localhost", port, ca, "")
-            state = "ok" if ok else "failed"
-        except (OSError, ValueError):
-            state = "failed"
-        self.record("observer", {"edge.https": state}, {}, now)
+        def check(item):
+            signal, name = item
+            try:
+                ok, _ = https(name, port, ca, None)
+                return signal, "ok" if ok else "failed"
+            except (OSError, ValueError):
+                return signal, "failed"
+
+        with ThreadPoolExecutor(max_workers=len(EDGES)) as pool:
+            states = dict(pool.map(check, EDGES.items()))
+        self.record("observer", states, {}, now)
 
     def snapshot(self, now=None):
         now = time.time() if now is None else now
@@ -125,4 +163,5 @@ class History:
                       for uid, at, source, signal, before, after in db.execute(
                           "SELECT * FROM events WHERE at>=? ORDER BY at DESC,rowid DESC LIMIT 100",
                           (now-RETENTION,))]
-        return dict(profile=self.profile, utc=utc(now), sources=sources, trend=trend[::-1], events=events)
+        return dict(profile=self.profile, utc=utc(now), sources=sources, diagnosis=diagnosis(sources),
+                    trend=trend[::-1], events=events)

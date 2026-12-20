@@ -93,7 +93,7 @@ def https(host, port, ca, password):
         with context.wrap_socket(raw, server_hostname=host) as sock:
             seconds = ssl.cert_time_to_seconds(sock.getpeercert()["notAfter"])-time.time()
             auth = ""
-            if host == "smeta.localhost":
+            if host == "smeta.localhost" and password is not None:
                 token = base64.b64encode(("manager:"+password).encode()).decode()
                 auth = "Authorization: Basic "+token+"\r\n"
             message = (f"GET {ROUTES[host]} HTTP/1.1\r\nHost: {host}:{port}\r\n"
@@ -105,6 +105,9 @@ def https(host, port, ca, password):
                     if host == "www.stage.localhost":
                         ok = (response.status == 301 and
                               response.getheader("Location") == f"https://stage.localhost:{port}/")
+                    elif host == "smeta.localhost" and password is None:
+                        ok = (response.status == 401 and
+                              response.getheader("WWW-Authenticate", "").lower().startswith("basic "))
                     else:
                         ok = response.status == 200
             except (OSError, http.client.HTTPException):

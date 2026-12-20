@@ -1,7 +1,19 @@
 "use strict";
 const el = id => document.getElementById(id);
 const states = {ok:"В норме", failed:"Сбой", unknown:"Нет данных", stale:"Устарело"};
+const guidance = {
+  integration:"Сайты доступны, но 4stage не может прочитать комплекты. Проверьте сеть интеграции и доступ Manager.",
+  collector:"Сайты отвечают, но основной опрос устарел. Проверьте процесс сборщика и запись в SQLite.",
+  unreachable:"Все три входа недоступны, свежих данных сборщика нет. Проверьте связь, общий вход и состояние VPS через независимый канал.",
+  edge:"Три входа недоступны, основной опрос ещё свежий. Проверьте Caddy и сеть наблюдателя.",
+  partial:"Часть входов не подтверждена. Проверьте отдельные маршруты и сертификаты.",
+  inconclusive:"Опрос устарел, доступность подтверждена не для всех сайтов. Проверьте сборщик и маршруты.",
+  no_observer:"Нет свежего ответа наблюдателя. Проверьте его процесс и доступ к истории.",
+  no_baseline:"Основной опрос ещё не получен. Проверьте запуск сборщика."
+};
 const labels = {
+  "edge.smeta":"Наблюдатель · Вход Make Smeta", "edge.monino":"Наблюдатель · Monino Tools",
+  "collector.heartbeat":"Свежесть основного опроса",
   "edge.https":"Наблюдатель · HTTPS 4stage", "integration.bundles":"Интеграция · Чтение комплектов",
   "backup.fresh":"Резервные копии", "delivery.leads":"Доставка · Предложения",
   "delivery.page-leads":"Доставка · Формы страниц", "docker.engine":"Docker Engine",
@@ -44,8 +56,9 @@ function render(data) {
   const state = rows.some(([,v])=>v==="failed") ? "failed" : stale || bad ? "unknown" : "ok";
   el("overall").className = state;
   el("overall").textContent = state==="ok" ? "Все проверки в норме" : stale ? "Данные неполные" : "Требуют внимания · "+bad;
-  el("warning").hidden = !stale;
-  el("warning").textContent = "Нет свежего опроса одного из источников. Последние известные значения могут быть устаревшими.";
+  const message = guidance[data.diagnosis];
+  el("warning").hidden = !stale && !message;
+  el("warning").textContent = message || "Нет свежего опроса одного из источников. Последние известные значения могут быть устаревшими.";
   el("sources").replaceChildren();
   for (const [key,source] of entries) {
     const node = make("article",""), bar = make("div","","bar");

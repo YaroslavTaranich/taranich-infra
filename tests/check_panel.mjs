@@ -20,7 +20,8 @@ try {
     await page.route("**/*",route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
     await page.goto(origin);
     await page.locator("#signals .row").first().waitFor({timeout:5000});
-    assert.equal(await page.locator("#signals .row").count(),36);
+    assert.equal(await page.locator("#signals .row").count(),39);
+    assert.match(await page.locator("#warning").innerText(), /комплекты/);
     assert.equal(await page.locator(".event").count(),3);
     assert.equal(await page.locator("#metrics svg").count(),4);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -32,9 +33,14 @@ try {
     await page.getByText("Все",{exact:true}).click();
     const data=await (await context.request.get(origin+"/status.json")).json();
     data.sources.host.stale=true;
+    data.diagnosis="collector";
     await page.route("**/status.json",route=>route.fulfill({json:data}));
     await page.getByText("Обновить",{exact:true}).click();
-    await page.locator("#warning").waitFor({timeout:3000});
+    await page.getByText(/Сайты отвечают/).waitFor({timeout:3000});
+    data.diagnosis="unreachable";
+    for(const key of Object.keys(data.sources.observer.signals)) data.sources.observer.signals[key]="failed";
+    await page.getByText("Обновить",{exact:true}).click();
+    await page.getByText(/Все три входа недоступны/).waitFor({timeout:3000});
     assert.equal(await page.locator("#overall").innerText(),"Данные неполные");
     assert.deepEqual(errors,[]);
     await context.close();

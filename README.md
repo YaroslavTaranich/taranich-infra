@@ -43,3 +43,5 @@
 [Локальные проверки без создания заявок](docs/runbooks/i6-checks.md) · [Принципы проверки интеграции](docs/decisions/0008-read-only-checks.md)
 
 [Панель мониторинга, история и просмотр через туннель](docs/runbooks/i6-panel.md) · [Локальная архитектура I6.2](docs/decisions/0010-local-monitor.md)
+
+[Репетиция отказов и действия оператора по 39 сигналам](docs/runbooks/i6-incidents.md)
