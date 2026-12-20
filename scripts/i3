@@ -203,10 +203,25 @@ class Stand:
                 copy(tmp, "/migrations")
             copy(root/"deploy/apply-migrations.sh", "/usr/local/bin/apply-migrations")
 
+    def check_resources(self, product, services):
+        names = [f"{self.prefix}-{product}-{service}-1" for service in services]
+        template = "{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{json .HostConfig.LogConfig}}"
+        rows = execute(["docker", "inspect", "-f", template, *names]).splitlines()
+        check(len(rows) == len(names), "missing resource limits")
+        for name, service, row in zip(names, services.values(), rows):
+            memory, cpus, config = row.split(" ", 2)
+            logging = json.loads(config)
+            check(int(memory) == int(service["mem_limit"]) > 0 and
+                  int(cpus) == round(float(service["cpus"]) * 10**9) > 0 and
+                  logging["Type"] == "local" and logging["Config"].get("max-size") == "10m" and
+                  logging["Config"].get("max-file") == "3", name+" resource drift")
+        print("OK: memory, CPU, log rotation", product, len(names), flush=True)
+
     def exercise(self, proxy=None):
         for p in ("smeta", "stage", "monino"):
             services = self.models_by_project[p]["services"]
             self.compose(p, "up", "--no-start", "--no-build", "--pull", "never")
+            self.check_resources(p, services)
             pending = set(services)
             while pending:
                 ready = sorted(s for s in pending if not pending.intersection(services[s].get("depends_on", {})))

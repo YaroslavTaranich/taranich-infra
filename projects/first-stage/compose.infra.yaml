@@ -1,8 +1,43 @@
 # Reuse the product's external edge and integration networks and internal Nginx.
+x-log: &log
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
+  proxy:
+    mem_limit: 96m
+    cpus: 0.35
+    logging: *log
+  storage-init:
+    mem_limit: 192m
+    cpus: 0.5
+    logging: *log
+  storage:
+    mem_limit: 512m
+    cpus: 0.75
+    logging: *log
+  db-init:
+    mem_limit: 128m
+    cpus: 0.5
+    logging: *log
+  db:
+    mem_limit: 384m
+    cpus: 0.75
+    logging: *log
   migrate:
+    mem_limit: 1024m
+    cpus: 1
+    logging: *log
     build: !reset null
   cms:
+    mem_limit: 768m
+    cpus: 1
+    logging: *log
     build: !reset null
   web:
+    mem_limit: 512m
+    cpus: 0.9
+    logging: *log
     build: !reset null

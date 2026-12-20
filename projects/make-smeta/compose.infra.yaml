@@ -1,7 +1,28 @@
 # Apply directly over compose.production.yaml, without the shared Caddy overlay.
+x-log: &log
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
+  directus:
+    mem_limit: 768m
+    cpus: 1
+    logging: *log
+  migrate:
+    mem_limit: 512m
+    cpus: 1
+    logging: *log
+  postgres:
+    mem_limit: 384m
+    cpus: 0.75
+    logging: *log
   caddy: !reset null
   manager:
+    mem_limit: 512m
+    cpus: 0.9
+    logging: *log
     environment:
       FOURSTAGE_INTEGRATION_TOKEN: ${FOURSTAGE_INTEGRATION_TOKEN:?Set integration token}
     networks:

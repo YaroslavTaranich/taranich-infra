@@ -6,18 +6,33 @@ x-private: &private
   LETSENCRYPT_HOST: !reset null
   LETSENCRYPT_EMAIL: !reset null
 
+x-log: &log
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   reverse-proxy: !reset null
   letsencrypt: !reset null
   pgadmin: !reset null
   postgres:
+    mem_limit: 384m
+    cpus: 0.75
+    logging: *log
     container_name: !reset null
   api:
+    mem_limit: 384m
+    cpus: 0.8
+    logging: *log
     environment: *private
     networks:
       edge:
         aliases: [monino-api]
   admin:
+    mem_limit: 128m
+    cpus: 0.35
+    logging: *log
     depends_on: !override
       api: {condition: service_healthy}
     environment: *private
@@ -25,6 +40,9 @@ services:
       edge:
         aliases: [monino-admin]
   user:
+    mem_limit: 320m
+    cpus: 0.65
+    logging: *log
     depends_on: !override
       api: {condition: service_healthy}
     environment: *private

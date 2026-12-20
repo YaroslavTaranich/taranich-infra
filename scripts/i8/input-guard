@@ -1,0 +1,99 @@
+#!/bin/bash
+# A transient IPv4/IPv6 INPUT restriction. No persistence or Docker table restore.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+[[ $EUID == 0 && $# == 2 && $2 =~ ^[0-9a-f]{12}$ ]] || exit 64
+action=$1
+id=$2
+chain=TI8_$id
+unit=ti8-input-$id
+state=/run/ti8-input.pending
+lab=false
+if [[ -f /.dockerenv && -f /run/ti8-fw-fixture ]]; then lab=true; fi
+exec 9>/run/ti8-input.lock
+flock -w 30 9
+families=(iptables-legacy ip6tables-legacy)
+
+rules() {
+    echo '*filter'
+    echo ":$chain - [0:0]"
+    echo "-A $chain -i lo -j RETURN"
+    echo "-A $chain -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN"
+    echo "-A $chain -p tcp -m multiport --dports 22,80,443 -j RETURN"
+    if [[ $1 == ip6tables-legacy ]]; then
+        echo "-A $chain -p ipv6-icmp -j RETURN"
+        echo "-A $chain -p udp --sport 547 --dport 546 -j RETURN"
+    else
+        echo "-A $chain -p icmp -j RETURN"
+        echo "-A $chain -p udp --sport 67 --dport 68 -j RETURN"
+    fi
+    echo "-A $chain -j DROP"
+    echo "-I INPUT 1 -j $chain"
+    echo COMMIT
+}
+
+rollback() {
+    local fw current failed=0
+    for fw in "${families[@]}"; do
+        current=$("$fw" -w 4 -S) || { failed=1; continue; }
+        if grep -Fxq -- "-A INPUT -j $chain" <<<"$current"; then
+            "$fw" -w 4 -D INPUT -j "$chain" || { failed=1; continue; }
+        fi
+        if grep -Fxq -- "-N $chain" <<<"$current"; then
+            "$fw" -w 4 -F "$chain" && "$fw" -w 4 -X "$chain" || failed=1
+        fi
+    done
+    (( failed == 0 )) || return 1
+    unlink "$state"
+    echo reverted
+}
+
+case "$action" in
+    apply|lab-apply|lab-partial)
+        [[ ! -e $state ]] || exit 65
+        if $lab; then
+            [[ $action == lab-* ]] || exit 66
+        else
+            [[ $action == apply && $0 == /run/ti8-input-guard && -d /run/systemd/system ]] || exit 66
+        fi
+        for fw in "${families[@]}"; do
+            current=$("$fw" -w 4 -S)
+            if grep -q -- 'TI8_' <<<"$current"; then exit 67; fi
+            rules "$fw" | "$fw-restore" -w 4 --noflush --test
+        done
+        if $lab; then
+            [[ -f /run/ti8-armed-$id ]] || exit 68
+        else
+            systemd-run --quiet --unit="$unit" --on-active=300s --timer-property=AccuracySec=1s \
+                --property=Restart=on-failure --property=RestartSec=5s "$0" rollback "$id"
+            systemctl is-active --quiet "$unit.timer"
+        fi
+        printf '%s\n' "$id" > "$state"
+        trap 'rollback' ERR
+        for fw in "${families[@]}"; do
+            rules "$fw" | "$fw-restore" -w 4 --noflush
+            if [[ $action == lab-partial ]]; then false; fi
+        done
+        trap - ERR
+        echo pending
+        ;;
+    rollback)
+        [[ -f $state && $(cat "$state") == "$id" ]] || exit 0
+        rollback
+        ;;
+    confirm)
+        [[ -f $state && $(cat "$state") == "$id" ]] || exit 69
+        for fw in "${families[@]}"; do
+            "$fw" -w 4 -C INPUT -j "$chain"
+            "$fw" -w 4 -C "$chain" -j DROP
+        done
+        if ! $lab; then
+            systemctl is-active --quiet "$unit.timer"
+        fi
+        unlink "$state"
+        if ! $lab; then systemctl stop "$unit.timer"; fi
+        echo confirmed
+        ;;
+    *) exit 64 ;;
+esac
