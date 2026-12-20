@@ -67,7 +67,7 @@ def projects(stand):
     return dict(zip(PAIR, (stamp + "-site", stamp + "-manager")))
 
 
-def docker(names):
+def docker(names, services=SERVICES):
     if any(os.getenv(k) for k in ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY")):
         return {}
     endpoint = run("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
@@ -87,7 +87,7 @@ def docker(names):
         if ids and all(re.fullmatch("[a-f0-9]{12,64}", i) for i in ids):
             for line in run(*cli, "inspect", "--type", "container", "--format", fmt, *ids).splitlines():
                 service, state, health, image = line.split()
-                if service in SERVICES[owner]:
+                if service in services[owner]:
                     rows[service] = [] if service in rows else [state, health, image]
         result[owner] = rows
     return result

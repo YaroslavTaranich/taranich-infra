@@ -37,3 +37,9 @@
 [Локальный WebDAV, шифрование и проверка трёх архивов](docs/runbooks/i5-backups.md) · [Решение о составе комплекта](docs/decisions/0005-backup-sets.md) · [Сроки хранения и лимиты места](docs/decisions/0006-backup-retention.md)
 
 [Передача расписания и автономное восстановление каждого продукта](docs/runbooks/i5-restore.md)
+
+## Наблюдение I6
+
+[Локальные проверки без создания заявок](docs/runbooks/i6-checks.md) · [Принципы проверки интеграции](docs/decisions/0008-read-only-checks.md)
+
+[Панель мониторинга, история и просмотр через туннель](docs/runbooks/i6-panel.md) · [Локальная архитектура I6.2](docs/decisions/0010-local-monitor.md)

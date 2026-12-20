@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мониторинг · Taranich Infra</title>
+<link rel="stylesheet" href="/panel.css">
+<script defer src="/panel.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><strong><span class="logo">T</span>Taranich Infra</strong><span class="env">Локальный стенд</span><button id="reload">Обновить</button></div></header>
+<main class="wrap">
+<div class="bar title"><h1>Мониторинг</h1><span id="overall" role="status">Загрузка…</span></div>
+<p id="warning" role="alert" hidden></p>
+<section id="sources" aria-label="Источники"></section>
+<section id="metrics" aria-label="Последние измерения"></section>
+<div class="columns">
+<section class="box">
+<div class="bar"><h2>Сигналы</h2><span id="count"></span></div>
+<nav aria-label="Фильтр сигналов"><button data-filter="all">Все</button><button data-filter="attention">Требуют внимания</button><button data-filter="ok">В норме</button></nav>
+<div id="signals"></div>
+</section>
+<section class="box"><h2>История изменений</h2><div id="events"></div></section>
+</div>
+<footer>Время UTC · Автообновление каждые 15 секунд · Только чтение</footer>
+</main>
+</body>
+</html>

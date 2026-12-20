@@ -55,7 +55,7 @@ def validate_proxy(model, name, edges, http, https):
 
 
 @contextmanager
-def local_proxy(stand, execute, switch=False):
+def caddy(stand, execute, switch=False):
     password = secrets.token_hex(20)
     cmd, env = proxy_config(stand, execute, password, switch)
     https = env["HTTPS_PORT"]
@@ -68,6 +68,16 @@ def local_proxy(stand, execute, switch=False):
         stand.start(name, "healthy")
         execute(["docker", "exec", name, "caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
         cert = execute(["docker", "exec", name, "cat", "/data/caddy/pki/authorities/local/root.crt"])
+
+        yield name, env, password, cert
+    finally:
+        execute([*cmd, "down", "--volumes", "--timeout", "5"], env)
+
+
+@contextmanager
+def local_proxy(stand, execute, switch=False):
+    with caddy(stand, execute, switch) as (name, env, password, cert):
+        https = env["HTTPS_PORT"]
 
         def probe(preflight, old=None):
             payload = dict(http=env["HTTP_PORT"], https=https, password=password,
@@ -95,5 +105,3 @@ def local_proxy(stand, execute, switch=False):
         if rows != "2":
             raise RuntimeError("Unexpected number of synthetic leads")
         print("OK: exactly two synthetic leads", flush=True)
-    finally:
-        execute([*cmd, "down", "--volumes", "--timeout", "5"], env)
