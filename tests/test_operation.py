@@ -179,6 +179,21 @@ except Busy:
         for content in (self.stderr.getvalue(), *(p.read_text() for p in self.state.glob("*.jsonl"))):
             self.assertNotIn("canary", content)
 
+    def test_space_exhausted_after_verified_backup_preserves_current(self):
+        self.run_op(self.a)
+        before = op.status(self.state)["history"]
+        self.runtime.events.clear()
+        def limited(name):
+            if name == "space":
+                available = 1 if "verify" in self.runtime.events else 2
+                op.check_space(op.RESERVE + available, 10, 100, 2)
+        self.runtime.hook = limited
+        self.fail(self.b, "blocked")
+        self.assertEqual(self.runtime.events[-2:], ["verify", "space"])
+        self.assertNotIn("migrate", self.runtime.events)
+        self.assertNotIn("activate", self.runtime.events)
+        self.assertEqual(op.status(self.state)["history"], before)
+
     def test_revocation_during_backup(self):
         self.runtime.hook = lambda name: self.catalog(self.a).unlink() if name == "verify" else None
         self.fail(self.a, "blocked")

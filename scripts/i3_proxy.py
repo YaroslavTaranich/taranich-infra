@@ -75,7 +75,7 @@ def caddy(stand, execute, switch=False):
 
 
 @contextmanager
-def local_proxy(stand, execute, switch=False):
+def local_proxy(stand, execute, switch=False, joint=False):
     with caddy(stand, execute, switch) as (name, env, password, cert):
         https = env["HTTPS_PORT"]
 
@@ -83,6 +83,10 @@ def local_proxy(stand, execute, switch=False):
             payload = dict(http=env["HTTP_PORT"], https=https, password=password,
                            ca=cert+"\n", preflight=preflight)
             client_env = {k: os.environ[k] for k in ("HOME", "PATH", "TMPDIR") if k in os.environ}
+            if joint and not preflight:
+                digest = stand.compose("monino", "exec", "-T", "api", "sha256sum",
+                                       "/app/static/image/test.png").split()[0]
+                payload.update(joint=True, editor=stand.env["INITIAL_ADMIN_PASSWORD"], imageHash=digest)
             if old:
                 payload.update(old=old, prefix=stand.prefix, editor=stand.env["INITIAL_ADMIN_PASSWORD"])
                 client_env["DOCKER_HOST"] = env["DOCKER_HOST"]
@@ -94,6 +98,8 @@ def local_proxy(stand, execute, switch=False):
 
         probe(True)
         yield name
+        if joint:
+            verify_joint(stand, "before")
         if switch:
             from i3_switch import legacy
             with legacy(stand, execute, env) as old:
@@ -105,3 +111,16 @@ def local_proxy(stand, execute, switch=False):
         if rows != "2":
             raise RuntimeError("Unexpected number of synthetic leads")
         print("OK: exactly two synthetic leads", flush=True)
+
+        if joint:
+            verify_joint(stand, "after")
+
+
+def verify_joint(stand, phase):
+    sql = (ROOT/"tests"/"i7-leads.sql").read_text()
+    actual = stand.compose("smeta", "exec", "-T", "postgres", "psql", "-XAt", "-U", "i2",
+                           "-d", "i2", "-c", sql)
+    expected = {"before": "0|0|0|0|0", "after": "2|1|1|0|2"}[phase]
+    if actual != expected:
+        raise RuntimeError(f"Unexpected lead, short, extended estimate or event counts {phase}: {actual}")
+    print("OK: joint checks", phase, actual, flush=True)

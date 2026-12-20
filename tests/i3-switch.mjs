@@ -36,7 +36,7 @@ async function listeners(cfg, servers, sockets) {
   }
 }
 
-function get(ctx, name, path, monitor=false) {
+export function get(ctx, name, path, monitor=false) {
   const host = name+".localhost", port = ctx.portFor(name,false);
   const {cfg} = ctx;
   // Individual acceptance requests trust only the selected proxy's CA.
@@ -78,7 +78,7 @@ async function observe(ctx, state) {
   }
 }
 
-async function checkCards(ctx) {
+export async function checkCards(ctx) {
   const {chromium} = createRequire(new URL("../../4stage/apps/cms/package.json", import.meta.url))("@playwright/test");
   const browser = await chromium.launch(ctx.browserOptions(chromium));
   try {
@@ -101,7 +101,7 @@ async function checkCards(ctx) {
   console.log("OK: previously created Manager cards",ctx.cfg.cards.length);
 }
 
-async function upload(ctx) {
+export async function upload(ctx) {
   const {request} = createRequire(new URL("../../4stage/apps/cms/package.json", import.meta.url))("@playwright/test");
   const api = await request.newContext({baseURL:ctx.origin("cms"),ignoreHTTPSErrors:true,timeout:10000});
   try {

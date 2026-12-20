@@ -252,7 +252,7 @@ class Stand:
                          "signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1))")
         print("OK: exact network membership, web and cms reach Manager", flush=True)
 
-    def run(self, routes=False, switch=False):
+    def run(self, routes=False, switch=False, joint=False):
         check(not any(os.getenv(k) for k in ("DOCKER_HOST","DOCKER_CONTEXT","DOCKER_TLS_VERIFY")),
               "Docker override refused")
         endpoint = execute(["docker","context","inspect","--format","{{.Endpoints.docker.Host}}"])
@@ -271,7 +271,7 @@ class Stand:
             scope = nullcontext()
             if routes:
                 from i3_proxy import local_proxy
-                scope = local_proxy(self, execute, switch=switch)
+                scope = local_proxy(self, execute, switch=switch, joint=joint)
             with scope as proxy:
                 started.extend(PROJECTS)
                 self.exercise(proxy)
@@ -307,7 +307,7 @@ class Stand:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("config","test","routes","switch"), nargs="?", default="config")
+    parser.add_argument("action", choices=("config","test","routes","switch","joint"), nargs="?", default="config")
     parser.add_argument("--images", default="monino-i2-local")
     args = parser.parse_args()
     if not re.fullmatch("monino-i2-[a-z0-9]+", args.images):
@@ -316,6 +316,6 @@ if __name__ == "__main__":
         stand = Stand(args.images)
         stand.models()
         if args.action != "config":
-            stand.run(routes=args.action in ("routes", "switch"), switch=args.action == "switch")
+            stand.run(routes=args.action != "test", switch=args.action == "switch", joint=args.action == "joint")
     except (RuntimeError, OSError, KeyError, ValueError) as error:
         sys.exit(str(error))

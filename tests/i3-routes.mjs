@@ -157,7 +157,7 @@ async function forms(only) {
       await page.goto(origin("smeta")+"/leads/"+body.requestId);
       await page.getByText(label,{exact:true}).first().waitFor();
       await page.getByText(/ID комплекта/).first().waitFor();
-      if (cfg.old) cfg.cards.push({path:"/leads/"+body.requestId, label});
+      if (cfg.cards) cfg.cards.push({path:"/leads/"+body.requestId, label});
       await context.close();
       console.log("OK: form, session, replay, conflict, cooldown, bundle", width);
     }
@@ -182,6 +182,49 @@ async function limit() {
   throw Error("missing limit");
 }
 
+async function joint() {
+  if (!cfg.joint) return;
+  const {get, upload, checkCards} = await import("./i3-switch.mjs");
+  const ctx = {cfg, origin, portFor, trust};
+  step = "Payload login and upload";
+  const media = cfg.media ?? await upload(ctx);
+  if (cfg.recheck) {
+    step = "saved Manager cards";
+    check(cfg.cards.length === 2);
+    await checkCards({...ctx, browserOptions});
+  }
+  cfg.media = media;
+  step = "MinIO and Monino file hashes";
+  for (const [host, path, expected] of [
+    ["cms", media.path, media.digest], ["api.monino", "/file/image/test.png", cfg.imageHash],
+  ]) {
+    const file = await get(ctx, host, path);
+    check(file.status === 200 && file.digest === expected);
+  }
+  console.log("OK: both file hashes");
+  const {request} = createRequire(new URL("../../4stage/apps/cms/package.json", import.meta.url))("@playwright/test");
+  const api = await request.newContext({baseURL:origin("api.monino"), ignoreHTTPSErrors:true, timeout:10000});
+  try {
+    const options = {maxRedirects:0};
+    step = "Monino login";
+    const login = await api.post("/auth/login", {...options, data:{name:"fixture", password:"local-fixture"}});
+    step += " HTTP "+login.status();
+    check(login.ok());
+    step = "Monino profile";
+    const profile = await api.get("/auth/profile", options);
+    check(profile.ok() && (await profile.json()).role === "admin");
+    step = "Monino logout";
+    check((await api.post("/auth/logout", options)).status() === 204);
+    check((await api.get("/auth/profile", options)).status() === 401);
+    step = "Monino product content";
+    const card = await api.get(origin("monino")+"/drills/drill", options);
+    check(card.ok() && (await card.text()).includes("Drill"));
+    console.log("OK: Monino admin session, logout and product content");
+  } finally {
+    await api.dispose();
+  }
+}
+
 async function drill() {
   step = "switch rehearsal";
   cfg.cards = [];
@@ -190,11 +233,16 @@ async function drill() {
                     mark: value => { step = value; }});
 }
 
-for (const test of (cfg.old ? [drill] : cfg.preflight ? [privateHosts] : [privateHosts, routes, forms, limit])) {
+for (const test of (cfg.old ? [drill] : cfg.preflight ? [privateHosts] : cfg.recheck ? [routes, joint] : [privateHosts, routes, joint, forms, limit])) {
   try {
     await test();
   } catch (err) {
     console.error("Failed:", step, err.name, err.code ?? "");
     process.exitCode = 1;
   }
+}
+
+// Parent keeps the synthetic references in memory for later read-only comparisons.
+if (cfg.capture && !process.exitCode) {
+  console.log(JSON.stringify({cards:cfg.cards, media:cfg.media}));
 }

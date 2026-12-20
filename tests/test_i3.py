@@ -140,3 +140,21 @@ class LegacyIsolation(unittest.TestCase):
             model["services"][service]["volumes"] = [{"source": "/var/run/docker.sock"}]
             with self.assertRaises(RuntimeError):
                 self.validate(model)
+
+
+class JointAcceptance(unittest.TestCase):
+    def test_reject_dirty_start_missing_bindings_and_duplicates(self):
+        verify = runpy.run_path(str(root / "scripts/i3_proxy.py"))["verify_joint"]
+        stand = i3["Stand"]("monino-i2-test")
+        for phase, counts in (
+            ("before", "1|1|0|0|1"),
+            ("after", "2|0|1|0|2"),
+            ("after", "2|1|0|0|2"),
+            ("after", "3|1|1|0|3"),
+            ("after", "2|1|1|1|2"),
+            ("after", "2|1|1|0|3"),
+        ):
+            with self.subTest(phase=phase, counts=counts), patch.object(
+                stand, "compose", return_value=counts
+            ), self.assertRaisesRegex(RuntimeError, "Unexpected lead"):
+                verify(stand, phase)
