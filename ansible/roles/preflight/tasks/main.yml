@@ -1,0 +1,56 @@
+---
+- name: Require explicit lab scope and both independent confirmations
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'localhost'
+      - ansible_connection == 'local'
+      - backup_verified is sameas true
+      - recovery_verified is sameas true
+      - deployment_user == 'ti8deploy'
+      - ssh_port == 2222
+      - state_dir == '/var/lib/taranich'
+      - plan_dir == '/etc/taranich'
+    fail_msg: I8 preflight refused
+
+- name: Require disposable container without network or Docker socket
+  ansible.builtin.shell: |
+    set -eu
+    test "$(id -u)" = 0 || exit 17
+    test -f /.dockerenv || exit 18
+    test -f /run/ti8/fixture || exit 19
+    test ! -e /var/run/docker.sock || exit 20
+    python3 - <<'PYNET'
+    import fcntl, socket, struct, sys
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        for _, name in socket.if_nameindex():
+            flags = fcntl.ioctl(probe, 0x8913, struct.pack('256s', name.encode()))
+            if name != 'lo' and struct.unpack_from('H', flags, 16)[0] & 1:
+                sys.exit(21)
+    PYNET
+    . /etc/os-release
+    test "$ID" = ubuntu || exit 23
+    test "$VERSION_ID" = 24.04 || exit 24
+    ssh-keygen -lf /run/ti8/deploy.pub >/dev/null || exit 25
+  changed_when: false
+
+- name: Require five GiB reserve, one GiB work budget and ten percent free inodes
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import os, sys
+        fs = os.statvfs('/var/lib')
+        ok = fs.f_bavail * fs.f_frsize >= 6 * 1024**3 and 0 < fs.f_files <= fs.f_favail * 10
+        sys.exit(0 if ok else 1)
+  changed_when: false
+
+- name: Keep backup schedule inactive until a verified handoff
+  ansible.builtin.stat:
+    path: "{{ state_dir }}/i5-owner.json"
+  register: owner_record
+
+- name: Stop if state already belongs to an active scheduler
+  ansible.builtin.assert:
+    that: not owner_record.stat.exists
+    fail_msg: I8 scheduler already assigned

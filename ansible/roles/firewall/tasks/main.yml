@@ -1,0 +1,9 @@
+---
+- name: Validate proposed UFW rules without changing packet filtering
+  ansible.builtin.command:
+    argv: [/usr/sbin/ufw, --dry-run, allow, "{{ item }}"]
+  loop:
+    - "{{ ssh_port }}/tcp"
+    - 80/tcp
+    - 443/tcp
+  changed_when: false

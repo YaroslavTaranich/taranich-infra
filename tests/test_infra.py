@@ -52,3 +52,63 @@ class Audit(unittest.TestCase):
                       "first-stage_backup_hours unknown"):
             self.assertIn("WARN " + label, output.getvalue())
         self.assertNotIn("PRIVATE", output.getvalue())
+
+
+class LinuxInventory(unittest.TestCase):
+    def inventory(self, endpoint="unix:///var/run/docker.sock", bindings=None, root="/var/lib/docker"):
+        audit = infra["linux_inventory"]
+        calls = []
+        def fake_run(*args):
+            calls.append(args)
+            if args[1] == "context":
+                return endpoint
+            self.assertEqual(args[:3], ("docker", "--host", "unix:///var/run/docker.sock"))
+            if args[3] == "info":
+                return root
+            if args[3] == "version":
+                return "29.0.1"
+            if args[3] == "compose":
+                return "2.1.1"
+            if args[3] == "ps":
+                return "a"*12
+            self.assertEqual(args[3], "inspect")
+            self.assertNotIn(".Config.Env", args[7])
+            if args[7] == infra["BINDINGS"]:
+                return bindings or "pgadmin|80/tcp=0.0.0.0:5050;|"
+            return "pgadmin running none sha256:"+"a"*64
+        from types import SimpleNamespace
+        fs = SimpleNamespace(f_blocks=20, f_bavail=4, f_frsize=infra["GIB"], f_files=100, f_favail=33)
+        out = io.StringIO()
+        with patch.dict("os.environ", {}, clear=True), patch.dict(
+            audit.__globals__, run=fake_run, host=lambda: dict(cpu=2, disk_gib=999, inode_pct=99)
+        ), patch("platform.system", return_value="Linux"), patch("platform.machine", return_value="aarch64"), \
+                patch("os.statvfs", return_value=fs), contextlib.redirect_stdout(out):
+            self.assertEqual(audit(), 1)
+        return out.getvalue(), calls
+
+    def test_disk_and_unverified_backup(self):
+        text, _ = self.inventory()
+        self.assertIn("WARN disk_gib 4.000", text)
+        self.assertIn("inode_pct 33.000", text)
+        self.assertIn("architecture aarch64", text)
+        self.assertIn("5050/tcp->80@non-loopback", text)
+        self.assertIn("backup_hours unknown", text)
+        self.assertNotIn("0.0.0.0", text)
+
+    def test_ipv6_and_socket(self):
+        text, _ = self.inventory(bindings="reverse-proxy|80/tcp=::1:80;443/tcp=:::443;|socket;")
+        self.assertIn("80/tcp->80@loopback", text)
+        self.assertIn("443/tcp->443@non-loopback", text)
+        self.assertIn("socket yes", text)
+
+    def test_fail_closed_and_no_untrusted_output(self):
+        text, _ = self.inventory(bindings="pgadmin|PRIVATE|", root="PRIVATE")
+        self.assertNotIn("PRIVATE", text)
+        self.assertIn("disk_gib unknown", text)
+        self.assertIn("bindings/socket unknown", text)
+
+    def test_remote_context_no_engine_requests(self):
+        text, calls = self.inventory(endpoint="ssh://example.invalid")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("engine unknown", text)
+        self.assertIn("disk_gib unknown", text)

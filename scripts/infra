@@ -67,10 +67,12 @@ def projects(stand):
     return dict(zip(PAIR, (stamp + "-site", stamp + "-manager")))
 
 
-def docker(names, services=SERVICES):
+def docker(names, services=SERVICES, *, system_only=False):
     if any(os.getenv(k) for k in ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY")):
         return {}
     endpoint = run("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+    if system_only and endpoint != SOCKET:
+        return {}
     if endpoint not in ("unix:///var/run/docker.sock", "unix://" + str(Path.home() / ".docker/run/docker.sock")):
         return {}
     cli = ("docker", "--host", endpoint)
@@ -139,13 +141,99 @@ def report(data, owners, audit):
     return int(audit and failed)
 
 
+MONINO = "monino-tools-nginx"
+SOCKET = "unix:///var/run/docker.sock"
+# Select only the fields needed to classify bindings. Never request a full inspect.
+BINDINGS = (
+    '{{index .Config.Labels "com.docker.compose.service"}}|'
+    '{{range $port,$bindings := .NetworkSettings.Ports}}{{range $bindings}}'
+    '{{$port}}={{.HostIp}}:{{.HostPort}};{{end}}{{end}}|'
+    '{{range .Mounts}}{{if or (eq .Source "/var/run/docker.sock") '
+    '(eq .Source "/run/docker.sock")}}socket;{{end}}{{end}}'
+)
+
+
+def exposure(cli):
+    ids = run(*cli, "ps", "-q", "--filter", "label=com.docker.compose.project="+MONINO).split()
+    if not ids or not all(re.fullmatch("[a-f0-9]{12,64}", i) for i in ids):
+        return None
+    lines = run(*cli, "inspect", "--type", "container", "--format", BINDINGS, *ids).splitlines()
+    if len(lines) != len(ids):
+        return None
+    rows = {}
+    for line in lines:
+        fields = line.split("|")
+        if len(fields) != 3:
+            return None
+        service, ports, mounts = fields
+        if service not in SERVICES[MONINO] or service in rows or not re.fullmatch("(socket;)*", mounts):
+            return None
+        bindings = set()
+        for token in ports.split(";"):
+            if not token:
+                continue
+            match = re.fullmatch(r"([0-9]{1,5})/(tcp|udp)=([0-9a-fA-F:.]+):([0-9]{1,5})", token)
+            if not match:
+                return None
+            inner, protocol, address, outer = match.groups()
+            scope = "loopback" if address in ("127.0.0.1", "::1") else "non-loopback"
+            bindings.add(f"{outer}/{protocol}->{inner}@{scope}")
+        rows[service] = (sorted(bindings), bool(mounts))
+    return rows
+
+
+def linux_inventory():
+    if platform.system() != "Linux":
+        print("linux-monino requires Linux")
+        return 2
+    arch = platform.machine()
+    print("UTC", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    print("architecture", arch if arch in ("x86_64", "aarch64") else "unknown")
+    machine = host()
+    cli = ("docker", "--host", SOCKET)
+    allowed = not any(os.getenv(k) for k in ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY"))
+    if allowed and run("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}") == SOCKET:
+        runtime = docker({MONINO: MONINO}, system_only=True)
+        rows = exposure(cli)
+        root = run(*cli, "info", "--format", "{{.DockerRootDir}}")
+    else:
+        runtime, rows, root = {}, None, ""
+    # The working directory can be on a different partition. Never use it as fallback.
+    for key in ("disk_gib", "inode_pct"):
+        machine.pop(key, None)
+    try:
+        if root.startswith("/"):
+            fs = os.statvfs(root)
+            machine["disk_gib"] = fs.f_bavail * fs.f_frsize / GIB
+            if fs.f_files:
+                machine["inode_pct"] = 100 * fs.f_favail / fs.f_files
+            print("docker_total_gib", round(fs.f_blocks * fs.f_frsize / GIB, 3))
+        else:
+            print("WARN docker_total_gib unknown")
+    except (OSError, ValueError):
+        print("WARN docker_total_gib unknown")
+    for service in SERVICES[MONINO]:
+        if not rows or service not in rows:
+            print("WARN", service, "bindings/socket unknown")
+            continue
+        ports, socket = rows[service]
+        print("REVIEW" if ports or socket else "INFO", service,
+              "bindings", ",".join(ports) or "none", "socket", "yes" if socket else "no")
+    # No independent backup receipt in this snapshot. Audit must remain incomplete.
+    return report(dict(host=machine, docker=runtime), [MONINO], True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["status", "audit"])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--fixture", choices=["healthy", "no-docker", "low-disk", "stale"])
-    source.add_argument("--stand", choices=["docker", "content", "monino"])
+    source.add_argument("--stand", choices=["docker", "content", "monino", "linux-monino"])
     args = parser.parse_args()
+    if args.stand == "linux-monino":
+        if args.command != "audit":
+            parser.error("linux-monino is an audit only")
+        return linux_inventory()
     if args.fixture:
         print("fixture", args.fixture)
         folder = ROOT / "tests/fixtures"

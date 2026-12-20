@@ -1,0 +1,18 @@
+---
+- name: Rehearse host preparation inside the disposable I8 lab
+  hosts: rehearsal
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    backup_verified: false
+    recovery_verified: false
+    deployment_user: ti8deploy
+    ssh_port: 2222
+    state_dir: /var/lib/taranich
+    plan_dir: /etc/taranich
+  roles:
+    - preflight
+    - access
+    - firewall
+    - docker
+    - services

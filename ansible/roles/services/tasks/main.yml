@@ -1,0 +1,19 @@
+---
+- name: Private directories for state, encrypted copies and secrets
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0700'
+    owner: root
+    group: root
+  loop:
+    - "{{ state_dir }}"
+    - "{{ state_dir }}/i5-cache"
+    - "{{ plan_dir }}/secrets"
+
+- name: Prepare shared operation lock without replacing it
+  ansible.builtin.copy:
+    dest: "{{ state_dir }}/host.lock"
+    force: false
+    mode: '0600'
+    content: ''

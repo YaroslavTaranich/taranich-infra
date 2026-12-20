@@ -1,0 +1,16 @@
+---
+- name: Private directory for reviewed configuration
+  ansible.builtin.file:
+    path: "{{ plan_dir }}"
+    state: directory
+    mode: '0700'
+
+- name: Stage network definitions and per-service logging limits
+  ansible.builtin.copy:
+    dest: "{{ plan_dir }}/compose-plan.json"
+    mode: '0600'
+    content: |
+      {
+        "networks": ["edge-monino", "edge-4stage", "edge-smeta", "stage-smeta-integration"],
+        "logging": {"driver": "local", "options": {"max-size": "10m", "max-file": "3"}}
+      }

@@ -1,0 +1,29 @@
+---
+- name: Create dedicated unprivileged account
+  ansible.builtin.user:
+    name: "{{ deployment_user }}"
+    shell: /bin/sh
+    create_home: true
+    password_lock: true
+
+- name: Protect SSH directory
+  ansible.builtin.file:
+    path: "/home/{{ deployment_user }}/.ssh"
+    state: directory
+    owner: "{{ deployment_user }}"
+    group: "{{ deployment_user }}"
+    mode: '0700'
+
+- name: Append only the approved lab public key
+  ansible.builtin.lineinfile:
+    path: "/home/{{ deployment_user }}/.ssh/authorized_keys"
+    line: "{{ lookup('ansible.builtin.file', '/run/ti8/deploy.pub') }}"
+    create: true
+    owner: "{{ deployment_user }}"
+    group: "{{ deployment_user }}"
+    mode: '0600'
+  no_log: true
+
+- name: Confirm previous and new SSH sessions before proceeding
+  ansible.builtin.command: /bin/sh /lab/lab/login.sh
+  changed_when: false
