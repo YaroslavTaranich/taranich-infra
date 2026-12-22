@@ -112,12 +112,16 @@
 - [x] Согласовать [приватность семи образов](../docs/decisions/0013-private-ghcr.md). Старый публичный Manager исключён из новых выпусков.
 - [x] Принять локальный кандидат 4stage 2f592d3 для draft PR. Сверены условия публикации и комплект Infra с временным контрактом.
 - [x] Проверить [черновик 4stage №9](https://github.com/YaroslavTaranich/4stage/pull/9) на 2f592d3. Verify, images, build и GitGuardian прошли, publish и deploy пропущены.
-- [ ] Отдельно согласовать слияние 4stage, проверить итоговый CI и зарегистрировать SHA master.
+- [x] Сверить слияние 4stage №9 на c34e211 и итоговый CI. Storybook опубликован, publish образов пропущен.
+- [x] Зарегистрировать c34e211 в контракте Payload и проверить репетицию I4.
 - [x] Принять локальный кандидат Make Smeta ff9f108 для draft PR. В Infra обновить контракт Manager и ограничить выбор трёх продуктов событием workflow_dispatch.
-- [ ] Согласовать push Make Smeta и временное включение CI без флага публикации до открытия draft PR. Проверить нативный amd64 и пропуск publish. После слияния обновить SHA репетиции I4.
+- [x] Принять [PR №2 Make Smeta](https://github.com/YaroslavTaranich/make-smata/pull/2) на ff9f108. [CI](https://github.com/YaroslavTaranich/make-smata/actions/runs/51010909816) прошёл для linux/amd64, publish пропущен, workflow снова отключён.
+- [x] Сверить слияние Make Smeta №2 на 5a0120f и [CI main](https://github.com/YaroslavTaranich/make-smata/actions/runs/51013281249). Publish пропущен, workflow снова отключён.
+- [x] Проверить репетицию I4 на Make Smeta 5a0120f, Monino Tools 3f35e1c и 4stage c34e211.
 - [x] Подготовить [локальный проект защиты GitHub](../docs/runbooks/i8-github-protection.md) для семи репозиториев без применения.
-- [ ] Определить способ ревью, проверить приватность пакетов и настроить защиту веток, окружения и доступы Infra.
-- [ ] До выпуска Monino Tools согласовать защиту тегов, ghcr-release, создание v1.2.0 и публикацию.
+- [x] Применить [защиту семи веток и тегов Monino Tools](../docs/runbooks/i8-github-protection.md), обязательный CI 4stage и корня Monino Tools и четыре окружения с подтверждением владельца.
+- [ ] Проверить приватность пакетов, отдельно настроить доступ Infra к артефактам. Для Make Smeta и компонентов Monino Tools включать обязательные проверки только после подтверждения работы CI на PR.
+- [ ] До выпуска Monino Tools перепроверить защиту тегов и ghcr-release, согласовать создание v1.2.0 и публикацию.
 - [x] Сверить итоговые SHA, CI и действия проверенных workflow трёх продуктов. [Пересчитаны суммы Compose-дополнений](../docs/runbooks/i8-actions.md). Перед выбором релиза повторить сверку.
 
 #### I8.3 · Проверка инфраструктуры до переключения

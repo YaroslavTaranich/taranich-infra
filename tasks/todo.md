@@ -4,11 +4,11 @@
 
 ## Следующий шаг
 
-I8.2.1 открыт. Согласован [режим защиты GitHub](../docs/runbooks/i8-github-protection.md) при одном владельце. Сверять действующие правила через GitHub перед изменениями. В чате Make Smeta отдельно согласовать push ветки codex/i8-private-ghcr на ff9f108, временное включение Verify and package без MAKE_SMETA_PUBLISH и draft PR в main. Проверить verify, image на нативном amd64 и пропуск publish. Не сливать до приёмки. В черновике 4stage №9 на 2f592d3 проверки прошли, слияние не согласовано. После слияний обновить SHA репетиции и контракт 4stage. [Условия выпуска](../docs/runbooks/i8-ghcr.md) и права GHCR пока не подтверждены. Production operations оставить выключенным, до включения решить судьбу задания 50639363046 в очереди.
+I8.2.1 открыт. [Защита GitHub](../docs/runbooks/i8-github-protection.md) применена к семи веткам и тегам Monino Tools. Проверены четыре окружения. PRODUCT_ARTIFACTS_READ пока не настроен. [Make Smeta №2](https://github.com/YaroslavTaranich/make-smata/pull/2) слит на 5a0120f, CI main прошёл. [4stage №9](https://github.com/YaroslavTaranich/4stage/pull/9) слит на c34e211, итоговый CI и Storybook прошли. Репетиция I4 на итоговых SHA трёх продуктов прошла локально. Следующий шаг — через PR внести контракт c34e211 и результаты проверок в main Infra. [Условия выпуска](../docs/runbooks/i8-ghcr.md) и права GHCR пока не подтверждены. Production operations оставить выключенным, до включения решить судьбу задания 50639363046 в очереди.
 
 [4stage №8](https://github.com/YaroslavTaranich/4stage/pull/8) слит в master на 580d69c. [Итоговый CI и Storybook](../docs/runbooks/i8-actions.md) прошли. Pages обновлён. [Контракт Payload](../projects/first-stage/contracts.json) добавлен для 580d69c, переход с прежней схемы требует отдельного плана. FIRST_STAGE_PUBLISH оставить выключенным.
 
-Make Smeta принят в main на e81a231. [Контрольный CI](../docs/runbooks/i8-actions.md) прошёл без публикации. Verify and package возвращён в disabled_manually. MAKE_SMETA_PUBLISH не задан.
+[CI main Make Smeta](https://github.com/YaroslavTaranich/make-smata/actions/runs/51013281249) подтвердил verify и image для linux/amd64. Publish пропущен, артефактов нет. Verify and package снова отключён, MAKE_SMETA_PUBLISH отсутствует.
 
 ## Состояние VPS
 

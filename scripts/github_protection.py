@@ -55,7 +55,7 @@ def proposal(repo):
     if repo not in COMPONENTS:
         result["environment"] = dict(
             name="release-selection" if repo == "taranich-infra" else "ghcr-release",
-            settings=dict(prevent_self_review=False, reviewers=[dict(type="User", id=OWNER_ID)],
+            settings=dict(can_admins_bypass=False, prevent_self_review=False, reviewers=[dict(type="User", id=OWNER_ID)],
                           deployment_branch_policy=dict(protected_branches=False,
                                                         custom_branch_policies=True)),
             policy=dict(type="tag", name="v*") if repo == MONINO else dict(type="branch", name=branch))

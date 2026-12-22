@@ -8,5 +8,10 @@
     "api": "4stage-page-leads-v1",
     "sources_sha256": "1a784c6d6f736910414c28cefe42ca86d3f342c7d309e4cab7f0021e87d2f933",
     "payload_sha256": "deabb3ad41186e71c07895a33367df3246d18bef115cd21bb5c682b27cf8eed8"
+  },
+  "c34e211c26303e611c3115049403e9f84f4ed8cc": {
+    "api": "4stage-page-leads-v1",
+    "sources_sha256": "1a784c6d6f736910414c28cefe42ca86d3f342c7d309e4cab7f0021e87d2f933",
+    "payload_sha256": "deabb3ad41186e71c07895a33367df3246d18bef115cd21bb5c682b27cf8eed8"
   }
 }
