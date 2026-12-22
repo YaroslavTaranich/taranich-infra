@@ -66,6 +66,7 @@ class Protection(unittest.TestCase):
             env = plan["environment"]
             self.assertEqual(env["name"], "release-selection" if name == "taranich-infra" else "ghcr-release")
             self.assertEqual((env["policy"]["type"], env["policy"]["name"]), expected[name])
+            self.assertFalse(env["settings"]["can_admins_bypass"])
             self.assertFalse(env["settings"]["prevent_self_review"])
             self.assertEqual(env["settings"]["reviewers"], [dict(type="User", id=78168001)])
             self.assertTrue(env["settings"]["deployment_branch_policy"]["custom_branch_policies"])
