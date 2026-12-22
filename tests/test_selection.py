@@ -78,6 +78,23 @@ class Selection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "override"):
             selector.selection(*self.args)
 
+    def test_plan_scopes_app_after_approval(self):
+        output = self.root/"outputs"
+        env = dict(TARGET="local", PROJECT=m.SMETA, VERSION=self.folder.name,
+                   GITHUB_ACTIONS="true", GITHUB_OUTPUT=str(output))
+        with patch.dict(selector.os.environ, env, clear=True), patch.object(
+                selector.sys, "argv", ["select_release.py", "plan"]), patch("builtins.print"):
+            with self.assertRaisesRegex(ValueError, "no approved release"):
+                selector.main()
+            self.assertFalse(output.exists())
+            self.path.write_text(json.dumps(self.entry))
+            with patch.dict(selector.PRODUCERS, {m.SMETA: ("",)}):
+                with self.assertRaisesRegex(ValueError, "invalid producer"):
+                    selector.main()
+            self.assertFalse(output.exists())
+            selector.main()
+            self.assertEqual(output.read_text(), "repository=make-smata\n")
+
     def test_cli_token_and_summary(self):
         self.path.write_text(json.dumps(self.entry))
         output = self.root/"summary"
@@ -200,10 +217,21 @@ class Selection(unittest.TestCase):
         self.assertEqual(job["environment"], "release-selection")
         for guard in ("github.ref_protected", "refs/heads/main", "YaroslavTaranich/taranich-infra"):
             self.assertIn(guard, job["if"])
-        checkout, plan, verify = job["steps"]
+        checkout, plan, app, verify = job["steps"]
         self.assertRegex(checkout["uses"], r"^actions/checkout@[0-9a-f]{40}$")
         self.assertFalse(checkout["with"]["persist-credentials"])
         self.assertEqual(plan["run"], "python3 -B scripts/select_release.py plan")
         self.assertEqual(verify["run"], "python3 -B scripts/select_release.py verify")
         self.assertEqual(path.read_text().count("secrets."), 1)
-        self.assertIn("secrets.PRODUCT_ARTIFACTS_READ", verify["env"]["GH_TOKEN"])
+        self.assertEqual(plan["id"], "plan")
+        self.assertRegex(app["uses"], r"^actions/create-github-app-token@[0-9a-f]{40}$")
+        self.assertEqual(app["id"], "producer")
+        self.assertEqual(app["if"], "steps.plan.outputs.repository != ''")
+        self.assertEqual(app["with"], {
+            "client-id": "${{ vars.ARTIFACT_APP_CLIENT_ID }}",
+            "private-key": "${{ secrets.ARTIFACT_APP_PRIVATE_KEY }}",
+            "owner": "YaroslavTaranich",
+            "repositories": "${{ steps.plan.outputs.repository }}",
+            "permission-actions": "read",
+        })
+        self.assertEqual(verify["env"], {"GH_TOKEN": "${{ steps.producer.outputs.token }}"})
