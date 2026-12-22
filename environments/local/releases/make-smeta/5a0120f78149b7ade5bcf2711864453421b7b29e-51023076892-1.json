@@ -1,0 +1,22 @@
+{
+  "target": "local",
+  "manifest": {
+    "format": "infra/v1",
+    "project": "make-smeta",
+    "config_sha256": "6ba52b24bcb5918ec3099c259238866928aa081751f801a68784d83894f43b16",
+    "override_sha256": "cf04d4f8fdae4c3614cfea78eb78c1e18680a999b6a539c44bcc6207f95425b1",
+    "build_domain": null,
+    "platform": null,
+    "version": "5a0120f78149b7ade5bcf2711864453421b7b29e-51023076892-1",
+    "commit": "5a0120f78149b7ade5bcf2711864453421b7b29e",
+    "images": {
+      "manager": "ghcr.io/yaroslavtaranich/make-smeta-manager-private@sha256:60a24d0d823ffc9972f33dc9b6de878ea220e177479a2bb47a9f294f05dd0432"
+    },
+    "api": "4stage-page-leads-v1",
+    "schema_sha256": "d8ca7349a8d3069441827101526c31eca7b4b7f3e34d083424708cef0a1d9d93"
+  },
+  "run_id": 51023076892,
+  "attempt": 1,
+  "artifact_id": 17532477775,
+  "archive_sha256": "83f7878593b552ea2e3c250bbfe89cb23a4115550da60b146546261703157c1c"
+}

@@ -122,7 +122,11 @@
 - [x] Применить [защиту семи веток и тегов Monino Tools](../docs/runbooks/i8-github-protection.md), обязательный CI 4stage и корня Monino Tools и четыре окружения с подтверждением владельца.
 - [x] Объединить [PR Infra №1](https://github.com/YaroslavTaranich/taranich-infra/pull/1) на 2d5e505 и локально проверить выдачу имени репозитория для GitHub App.
 - [x] Зарегистрировать [GitHub App](../docs/runbooks/i4-selection.md), проверить Client ID и наличие секрета после ротации в release-selection.
-- [ ] Подтвердить состав установки и проверить выдачу токена и чтение одобренного артефакта с target=local из main Infra.
+- [x] Сверить три репозитория GitHub App по снимку владельца. [PR Infra №2](https://github.com/YaroslavTaranich/taranich-infra/pull/2) вошёл в main на 0de5b31.
+- [x] Проверить [выпуск Manager](https://github.com/YaroslavTaranich/make-smata/actions/runs/51023076892), сверить комплект и закрыть обнаруженный публичный доступ.
+- [x] Принять digest Manager для local, сверить запись с реальным артефактом 17532477775.
+- [ ] Проверить [видимость новых пакетов](../docs/runbooks/i8-ghcr.md) перед следующими выпусками.
+- [ ] Проверить выдачу токена и чтение одобренного артефакта с target=local из main Infra.
 - [ ] Проверить приватность пакетов, отдельно настроить доступ Infra к артефактам. Для Make Smeta и компонентов Monino Tools включать обязательные проверки только после подтверждения работы CI на PR.
 - [ ] До выпуска Monino Tools перепроверить защиту тегов и ghcr-release, согласовать создание v1.2.0 и публикацию.
 - [x] Сверить итоговые SHA, CI и действия проверенных workflow трёх продуктов. [Пересчитаны суммы Compose-дополнений](../docs/runbooks/i8-actions.md). Перед выбором релиза повторить сверку.
