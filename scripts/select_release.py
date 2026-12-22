@@ -156,6 +156,12 @@ def main():
     m = entry["manifest"]
     label = " / ".join((entry["target"], m["project"], m["version"]))
     if sys.argv[1] == "plan":
+        if env.get("GITHUB_ACTIONS") == "true":
+            # An empty repository list would grant access to the full installation.
+            repo = PRODUCERS[m["project"]][0]
+            require(repo and repo.isascii() and repo.replace("-", "").isalnum(), "invalid producer")
+            with open(env["GITHUB_OUTPUT"], "a") as output:
+                output.write(f"repository={repo}\n")
         print("Approved catalog entry:", label)
         return
     require(env.get("GH_TOKEN"), "missing read-only artifact access")
