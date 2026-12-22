@@ -16,7 +16,7 @@ MONINO = "monino-tools-nginx"
 LEADS = "4stage-page-leads-v1"
 REPOS = {
     STAGE: {name: "4stage-" + name for name in ("web", "cms", "migrate")},
-    SMETA: {"manager": "make-smeta-manager"},
+    SMETA: {"manager": "make-smeta-manager-private"},
     MONINO: {name: "monino-tools-" + name for name in ("api", "admin", "user")},
 }
 STAGE_FILES = {"compose.production.yaml", "deploy/release.sh", "deploy/guard.sql",

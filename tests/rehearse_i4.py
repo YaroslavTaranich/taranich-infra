@@ -10,8 +10,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
-    "make-smeta": ("make-smeta", "6ab08f99bab751964054874566e9e7fbb2a39bb7"),
-    "first-stage": ("4stage", "f9bf4c7de55c432912c5ddc1cf4db4d5f79be82e"),
+    "make-smeta": ("make-smeta", "ff9f108409b56a264fc2b5d260c5c160990c8a86"),
+    "first-stage": ("4stage", "580d69cabcaab0eeaa5ea4dd914b8b77207e993a"),
     "monino-tools-nginx": ("monino-tools-nginx", "c1bee7711f2899ea45e17db0d4921c4e108ed375"),
 }
 
@@ -61,7 +61,7 @@ def build(work, project, run):
                         "database", "deploy/backup").decode().splitlines():
             if path.endswith(".sql") or path.startswith("deploy/backup/"):
                 copy(path)
-        data = producer["manifest"](folder, image("make-smeta-manager", run))
+        data = producer["manifest"](folder, image("make-smeta-manager-private", run))
         (folder/"release.json").write_text(json.dumps(data, indent=2)+"\n")
     else:
         copy("bundle.py")

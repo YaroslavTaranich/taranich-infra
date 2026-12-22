@@ -3,5 +3,10 @@
     "api": "4stage-page-leads-v1",
     "sources_sha256": "1a784c6d6f736910414c28cefe42ca86d3f342c7d309e4cab7f0021e87d2f933",
     "payload_sha256": "046d296e0fee0136fe80014926d99d7c8f7bd493d8397852d4333384b2e69e74"
+  },
+  "580d69cabcaab0eeaa5ea4dd914b8b77207e993a": {
+    "api": "4stage-page-leads-v1",
+    "sources_sha256": "1a784c6d6f736910414c28cefe42ca86d3f342c7d309e4cab7f0021e87d2f933",
+    "payload_sha256": "deabb3ad41186e71c07895a33367df3246d18bef115cd21bb5c682b27cf8eed8"
   }
 }

@@ -126,6 +126,27 @@ class Selection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "path"):
             selector.selection(*self.args)
 
+    def test_only_manual_release(self):
+        for project, branch in ((m.SMETA, "main"), (m.STAGE, "master"), (m.MONINO, "v1.2.0")):
+            repo, workflow, _, prefix = selector.PRODUCERS[project]
+            source = dict(full_name="YaroslavTaranich/"+repo)
+            entry = dict(self.entry, manifest=dict(self.entry["manifest"], project=project))
+            run = dict(self.run_data, repository=source, head_repository=source,
+                       path=".github/workflows/"+workflow, head_branch=branch)
+            artifact = dict(self.artifact, name=prefix+"-"+run["head_sha"]+"-1-1")
+            with self.subTest(project=project):
+                selector.validate_source(entry, run, artifact)
+                with self.assertRaisesRegex(ValueError, "workflow_dispatch"):
+                    selector.validate_source(entry, dict(run, event="push"), artifact)
+
+    def test_manager_repository(self):
+        ref = self.entry["manifest"]["images"]["manager"]
+        self.assertEqual(ref, m.REGISTRY+"make-smeta-manager-private@sha256:"+"1"*64)
+        for bad in (ref.replace("-private@", "@"), ref.replace("-private@", "-private-copy@"),
+                    ref.replace("yaroslavtaranich", "other"), ref[:-1]+"F"):
+            with self.subTest(image=bad), self.assertRaisesRegex(ValueError, "wrong image"):
+                m.validate(dict(self.entry["manifest"], images={"manager":bad}))
+
     def test_reject_provenance_before_download(self):
         for changes in [dict(event="pull_request"), dict(head_sha="b"*40), dict(run_attempt=2),
                         dict(head_repository={"full_name": "fork"}), dict(conclusion="failure"),
@@ -140,7 +161,7 @@ class Selection(unittest.TestCase):
     def test_reject_mismatched_bundle(self):
         with self.assertRaisesRegex(ValueError, "checksum"):
             selector.check_bundle(dict(self.entry, archive_sha256="0"*64), self.payload, self.run_data)
-        self.entry["manifest"]["images"]["manager"] = m.REGISTRY+"make-smeta-manager@sha256:"+"9"*64
+        self.entry["manifest"]["images"]["manager"] = m.REGISTRY+"make-smeta-manager-private@sha256:"+"9"*64
         with self.assertRaisesRegex(ValueError, "differs"):
             selector.check_bundle(self.entry, self.payload, self.run_data)
 

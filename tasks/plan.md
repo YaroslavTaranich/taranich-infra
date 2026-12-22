@@ -93,13 +93,36 @@
 #### I8.2.1 · Синхронизация репозиториев перед публикацией образов
 
 - [x] Опубликовать I7 и изменения I8 в main taranich-infra. SHA 6431a42 подтверждён на GitHub.
-- [x] [Сверить Actions, триггеры, окружения и очередь шести репозиториев](../docs/runbooks/i8-actions.md). Обнаружен активный автодеплой Make Smeta.
-- [ ] До отправки продуктовых изменений устранить риски автоматической выкладки. По отдельному согласованию подготовить ветки и PR для Make Smeta и 4stage с учётом актуальных основных веток.
-- [ ] Для Monino Tools сверить API и admin, провести выпуск user через Release Please, обновить gitlink, SHA, версию и CalVer в корне. Проверить теги и согласовать публикацию корня.
-- [ ] Проверить итоговые SHA, CI и отсутствие непредусмотренных деплоев. Пересчитать контрольные суммы Compose-дополнений перед выбором релизов.
+- [x] [Сверить Actions, триггеры, окружения и очередь шести репозиториев](../docs/runbooks/i8-actions.md). Первоначальный аудит обнаружил автодеплой Make Smeta.
+- [x] Make Smeta — [PR №1](https://github.com/YaroslavTaranich/make-smata/pull/1) объединён в main на e81a231. Проверены дерево, workflow и очередь. Прямой деплой удалён, Verify and package отключён.
+- [x] [Проверить CI Make Smeta без публикации](https://github.com/YaroslavTaranich/make-smata/actions/runs/50971569481). Verify и image прошли, push=false, workflow снова отключён.
+- [x] 4stage — на df1c635 прошли оба workflow PR, включая аудит зависимостей. [Проверена упаковка для Infra](../docs/runbooks/i8-actions.md) с временным контрактом.
+- [x] [Повторная проверка GitGuardian](https://github.com/YaroslavTaranich/4stage/runs/156560902351) прошла на df1c635. PR №8 готов к ревью.
+- [x] Завершить [слияние 4stage №8](https://github.com/YaroslavTaranich/4stage/pull/8) и обновление Pages. На master 580d69c [оба workflow прошли](../docs/runbooks/i8-actions.md), контракт Payload обновлён локально.
+- [x] Сверить gitlink Monino Tools API и admin с тегами v2.0.0 и v1.0.3. Подтверждена блокировка корневого выпуска с невыпущенным user.
+- [x] Проверить готовность [user №14](https://github.com/YaroslavTaranich/monino-tools-user/pull/14) к Release Please. CI прошёл, выявлен риск публикации через Vercel.
+- [x] Согласовать дальнейшие действия с Vercel. Владелец оставил интеграцию включённой и отключит её самостоятельно. До отключения при слияниях возможна публикация в Vercel.
+- [x] Слить [user №14](https://github.com/YaroslavTaranich/monino-tools-user/pull/14) в master. Проверить CI на bec85b0 и [PR Release Please №15](https://github.com/YaroslavTaranich/monino-tools-user/pull/15) на eb9aec4. Обнаружено повторение в changelog.
+- [x] Убрать повтор из CHANGELOG.md в PR №15. На f117820 проверены версия 2.2.0, [CI](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50839904878) и GitGuardian.
+- [x] Выпустить [Monino Tools user v2.2.0](https://github.com/YaroslavTaranich/monino-tools-user/releases/tag/v2.2.0) через Release Please. CI прошёл, тег и master совпадают на 6f99d66.
+- [x] Принять локальный состав Monino Tools 1.2.0 на 2b73822, CalVer 2026.12.21.1. Gitlink user 6f99d66 и остальные компоненты сверены с тегами.
+- [x] Проверить [черновик PR №7 корня Monino Tools](https://github.com/YaroslavTaranich/monino-tools-nginx/pull/7) на 2b73822. Validate и GitGuardian прошли, три образа собраны для linux/amd64, publish пропущен.
+- [x] Сверить слияние PR №7 в main Monino Tools. Дерево 3f35e1c совпало с 2b73822, [CI main](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/50968586114) прошёл, publish пропущен.
+- [x] [Проверить готовность GHCR](../docs/runbooks/i8-ghcr.md) для семи образов, права, условия запуска и приём комплектов.
+- [x] Согласовать [приватность семи образов](../docs/decisions/0013-private-ghcr.md). Старый публичный Manager исключён из новых выпусков.
+- [x] Принять локальный кандидат 4stage 2f592d3 для draft PR. Сверены условия публикации и комплект Infra с временным контрактом.
+- [x] Проверить [черновик 4stage №9](https://github.com/YaroslavTaranich/4stage/pull/9) на 2f592d3. Verify, images, build и GitGuardian прошли, publish и deploy пропущены.
+- [ ] Отдельно согласовать слияние 4stage, проверить итоговый CI и зарегистрировать SHA master.
+- [x] Принять локальный кандидат Make Smeta ff9f108 для draft PR. В Infra обновить контракт Manager и ограничить выбор трёх продуктов событием workflow_dispatch.
+- [ ] Согласовать push Make Smeta и временное включение CI без флага публикации до открытия draft PR. Проверить нативный amd64 и пропуск publish. После слияния обновить SHA репетиции I4.
+- [x] Подготовить [локальный проект защиты GitHub](../docs/runbooks/i8-github-protection.md) для семи репозиториев без применения.
+- [ ] Определить способ ревью, проверить приватность пакетов и настроить защиту веток, окружения и доступы Infra.
+- [ ] До выпуска Monino Tools согласовать защиту тегов, ghcr-release, создание v1.2.0 и публикацию.
+- [x] Сверить итоговые SHA, CI и действия проверенных workflow трёх продуктов. [Пересчитаны суммы Compose-дополнений](../docs/runbooks/i8-actions.md). Перед выбором релиза повторить сверку.
 
 #### I8.3 · Проверка инфраструктуры до переключения
 
+- [ ] До переключения Monino Tools проверить управление с compose.infra.yaml и edge-monino. На целевой топологии провести выборочное обновление и откат без потери данных, обхода проверки сетей и изменения соседей.
 - [ ] Проверить реальный GHCR, Яндекс Диск, восстановление, мониторинг и параллельный прокси до переключения трафика.
 
 ### I9 / D10. Выпуск после согласования

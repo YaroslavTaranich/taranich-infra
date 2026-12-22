@@ -62,12 +62,11 @@ def validate_source(entry, run, artifact):
             and run["repository"]["full_name"] == run["head_repository"]["full_name"] == full_name
             and run["head_sha"] == m["commit"] and run["status"] == "completed"
             and run["conclusion"] == "success", "wrong or unsuccessful producer run")
+    require(run["event"] == "workflow_dispatch", "expected workflow_dispatch")
     if branch:
-        require(run["head_branch"] == branch and run["event"] in ("push", "workflow_dispatch"),
-                "unexpected source ref")
+        require(run["head_branch"] == branch, "unexpected source ref")
     else:
-        require(run["event"] == "workflow_dispatch"
-                and matches(r"v[0-9]+\.[0-9]+\.[0-9]+", run["head_branch"]), "expected Monino release tag")
+        require(matches(r"v[0-9]+\.[0-9]+\.[0-9]+", run["head_branch"]), "expected Monino release tag")
     require(artifact["id"] == entry["artifact_id"] and artifact["expired"] is False
             and artifact["name"] == prefix+"-"+build_id(entry)
             and artifact["workflow_run"]["id"] == run["id"]

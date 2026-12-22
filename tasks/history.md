@@ -311,3 +311,117 @@ Infra main 4af88a0 с локальными изменениями. Исходн�
 В main taranich-infra опубликованы 74cbfd2, 4af88a0 и 6431a42. SHA локальной и удалённой main сверены. Прошёл 121 тест. [Аудит GitHub Actions](../docs/runbooks/i8-actions.md) охватил шесть репозиториев и локальные версии трёх продуктов. На 16:06 UTC Verify and deploy в make-smata активен, защита окружением отсутствует. В 4stage автоматически публикуется Storybook из master. У Monino Tools отключён Production operations, прежнее задание 50639363046 остаётся в очереди.
 
 Настройки GitHub не менялись, workflow не запускались, продуктовые ветки и production не затрагивались. До публикации Make Smeta отдельно согласовать отключение старого workflow. Этап остаётся открытым.
+
+## 21.12.2026 — I8.2.1, приёмка Make Smeta и сверка остальных продуктов
+
+Infra main 4b8197b, изменения координационной документации локальные. [PR Make Smeta №1](https://github.com/YaroslavTaranich/make-smata/pull/1) слит 20.12.2026 в 23:59:51 UTC. Независимо сверены main e81a23152a2751d2737d3b6f74b8e9dada9ce972, родители 9a59641 и 6ab08f9 и совпадение дерева с кандидатом из трёх коммитов. Локальная рабочая ветка Make Smeta осталась на 6ab08f9, незакоммиченные файлы не менялись.
+
+[Повторная проверка Actions](../docs/runbooks/i8-actions.md) подтвердила замену Verify and deploy на Verify and package. SHA файла совпал с кандидатом. Прямой SSH-деплой удалён. Workflow 346805643 отключён, очередь пуста, запусков на новом SHA нет. MAKE_SMETA_PUBLISH отсутствует. Пять имён секретов production сохранены. Защита main и обязательное одобрение production не настроены. До I8.3 отдельно согласовать пробный CI без публикации.
+
+По отчёту продуктового чата локально прошли yarn verify, миграции, проверка заявок и PDF, упаковка, совместимый откат и его блокировки, тесты резервирования и изолированного восстановления. Синтетические digest и одинаковый код образов ограничивают выводы. В этом чате продуктовый стенд повторно не запускался. Повторно вычисленный SHA-256 дополнения Compose совпал с отчётом. Реальные GHCR, внешний WebDAV и полная репетиция на VPS остаются впереди.
+
+На 366efa2 в 4stage PR №8 Storybook прошёл, release остановился на проверке зависимостей. У Monino Tools сверены теги всех четырёх репозиториев. На c1bee77 обычная проверка прошла, тест с имитацией тега v1.2.0 заблокировал d3a3a02 до выпуска user. Старый backup 50639363046 остаётся queued. Продуктовые репозитории, GitHub Actions и VPS не менялись. I8.2.1 открыт.
+
+## 21.12.2026 — I8.2.1, повторная приёмка 4stage
+
+Infra main 4b8197b с локальными правками Make Smeta. Около 05:07–05:15 UTC сверены GitHub и чистая ветка 4stage codex/i8-release-sync на df1c635. [PR №8](https://github.com/YaroslavTaranich/4stage/pull/8) пока черновик. Аудит зависимостей, verify, images и Storybook прошли. Публикации пропущены. Отдельная проверка GitGuardian завершилась ошибкой. В полях паролей Compose обнаружены ссылки на переменные. Нужна сверка двух находок в сервисе.
+
+[Результаты приёмки](../docs/runbooks/i8-actions.md) включают локальный тест упаковки и проверку ZIP с временным контрактом. У пяти исходных файлов комплекта прежний отпечаток, у миграций Payload новый. На df1c635 он равен deabb3ad41186e71c07895a33367df3246d18bef115cd21bb5c682b27cf8eed8. Каталог Infra не менялся. Реальные образы GHCR и рабочая БД не проверялись. Push, merge, запуск Actions и доступ к VPS не выполнялись.
+
+## 21.12.2026 — I8.2.1, снятие блокера GitGuardian в 4stage
+
+Около 05:50 UTC на df1c635 [GitGuardian](https://github.com/YaroslavTaranich/4stage/runs/156560902351) сообщил No secrets detected. [PR №8](https://github.com/YaroslavTaranich/4stage/pull/8) открыт для ревью, состояние clean. Подтверждены успешные verify, аудит зависимостей, images и Storybook. Публикации PR пропущены. Исходный SHA не изменился. Слияние, обновление Pages и проверка контракта итогового master ещё впереди. В infra 4b8197b обновлены только локальные документы. GitHub проверен на чтение, VPS не затрагивался.
+
+## 21.12.2026 — I8.2.1, слияние 4stage и контракт Payload
+
+В 05:56:32 UTC [PR №8](https://github.com/YaroslavTaranich/4stage/pull/8) слит в master на 580d69cabcaab0eeaa5ea4dd914b8b77207e993a. Дерево совпадает с df1c635. [Оба workflow на push](../docs/runbooks/i8-actions.md) прошли, включая три сборки linux/amd64. Pages обновил Storybook, главная и index.json вернули HTTP 200, в каталоге 58 записей. Релиз в GHCR не публиковался.
+
+В Infra на main от 4b8197b локально добавлен [контракт](../projects/first-stage/contracts.json) для 580d69c с новым отпечатком пяти файлов миграций. Сохранены API, отпечаток исходников и запись f9bf4c7. Обновлена версия в репетиции I4. На macOS arm64 прошли 121 тест, репетиция I4 трёх продуктов, проверка конфигурации I3 и тесты упаковки 4stage с имитацией Docker. ZIP с тестовыми digest принят по новому контракту. Проверка совместимости заблокировала автоматический откат между разными схемами Payload. Рабочая БД, VPS и каталог разрешений не менялись.
+
+## 21.12.2026 — I8.2.1, проверка готовности Monino Tools user
+
+Около 15:06 UTC [черновик №14](https://github.com/YaroslavTaranich/monino-tools-user/pull/14) из codex/i8-release-sync 7bb4b74 в master a85a415 без конфликтов, auto-merge выключен. [CI](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50744641708), GitGuardian и Vercel Preview Comments успешны. Отдельный статус Vercel и развёртывание Preview завершились ошибкой. Причина недоступна. На 55bf109 и a85a415 vercel[bot] успешно развернул Production по данным GitHub. Связь с рабочими доменами не подтверждена.
+
+Локально Node 24.22.3 прошли проверка Conventional Commits и 5 тестов user. Версии пакета, lock и манифеста совпадают с v2.1.0. При сохранении feat ожидается v2.2.0. Release Please активен для push в master, три последних запуска успешны. Production operations отключён, [старый запрос](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50639363046) остаётся queued. В локальном корне 10e48fe validate-release.sh ожидаемо отклонил 7bb4b74 вместо a85a415. API eda1299 и admin ecdde69 совпадают с тегами. На main Infra 4b8197b обновлены локальные документы. GitHub только на чтение, запусков, публикаций и доступа к VPS не было.
+
+## 21.12.2026 — I8.2.1, решение по Vercel и повторная проверка user
+
+Около 15:27 UTC [настройки приложений user](https://github.com/YaroslavTaranich/monino-tools-user/settings/installations) вели к общей установке Vercel с доступом ко всем текущим и будущим репозиториям. Отдельного исключения для user в форме нет. Владелец решил отключить интеграцию самостоятельно позднее. Доступ не меняли. Ошибка Preview сохранилась в истории, при push в master возможна новая публикация в Vercel.
+
+В GitHub открыт только [черновик №14](https://github.com/YaroslavTaranich/monino-tools-user/pull/14), 7bb4b74 в a85a415. Автослияние выключено. Build и GitGuardian успешны. Release Please активен, последний релиз v2.1.0. Production operations отключён, прежнее резервирование остаётся queued. Локально на 7bb4b74 прошли 5 тестов и проверка Conventional Commits, манифест и обе версии в lock совпадают с package.json. Корень 10e48fe сохраняет ссылку a85a415. В Infra на 4b8197b обновлены только локальные задачи. Настройки, продуктовые файлы и VPS не менялись. Слияний, запусков и публикаций не было.
+
+## 21.12.2026 — I8.2.1, master Monino Tools user и кандидат v2.2.0
+
+В 15:32:47 UTC по согласованию владельца [PR №14](https://github.com/YaroslavTaranich/monino-tools-user/pull/14) слит в master на bec85b0a87e4e5ed0457a2f1db913a056b58bb39. Родители a85a415 и 7bb4b74. Дерево совпадает с 7bb4b74. [CI](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50835122837) прошёл установку, проверку коммитов, тесты, сборку и типизацию. Проверка тега на ветке пропущена. [Release Please](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50835122914) открыл [№15](https://github.com/YaroslavTaranich/monino-tools-user/pull/15) на eb9aec40a7d43d2dcf78e6b4935a009fb60a4d3f, autorelease: pending, автослияние выключено.
+
+Версия 2.2.0 совпала в манифесте, package.json и обеих позициях package-lock.json. В CHANGELOG.md два описания одной функции со ссылками на bec85b0 и 7bb4b74. Иных изменений нет. На PR прошёл GitGuardian, отдельного CI не наблюдалось. В изолированной копии eb9aec4 на macOS прошли Conventional Commits, npm ci --offline, тесты, Next build с локальными URL и tsc --noEmit. Vercel сообщил failure на обоих SHA. Production operations отключён, старый запрос 50639363046 остался queued. Последний тег и релиз v2.1.0. Корневой gitlink не менялся. На VPS не заходили, ручных запусков и публикации релиза не было. В Infra на 4b8197b обновлены локальные документы.
+
+## 21.12.2026 — I8.2.1, повторная проверка кандидата user v2.2.0
+
+К 15:58 UTC в ветке [PR №15](https://github.com/YaroslavTaranich/monino-tools-user/pull/15) коммит [f117820](https://github.com/YaroslavTaranich/monino-tools-user/commit/f117820b1367befcd363bcc69437a4fbb7f0554e) удалил одну строку CHANGELOG.md со ссылкой на bec85b0. Осталась запись для 7bb4b74. Описание PR не меняли, там осталось два упоминания. Сверены содержимое и Git blob файла, манифест, package.json и обе позиции lock для 2.2.0. [CI](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50839904878) и GitGuardian прошли. Отдельного статуса Vercel на f117820 при проверке не было.
+
+PR открыт без конфликтов, autorelease: pending, автослияние выключено. Master bec85b0 и последний тег и релиз v2.1.0 сохранены. Production operations отключён, 50639363046 остаётся queued. Слияний, ручных запусков и доступа к VPS не было. В Infra на 4b8197b обновлены только локальные документы.
+
+## 21.12.2026 — I8.2.1, выпуск Monino Tools user v2.2.0
+
+В 16:00:04 UTC [PR №15](https://github.com/YaroslavTaranich/monino-tools-user/pull/15) слит с согласия владельца в master на 6f99d66dcb3428f91befc5310692c0dc4718285a. Дерево совпало с f117820. В 16:00:29 UTC [Release Please](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50840547007) опубликовал [v2.2.0](https://github.com/YaroslavTaranich/monino-tools-user/releases/tag/v2.2.0) как Latest. PR получил autorelease: tagged. Из опубликованных примечаний удалена повторная строка для bec85b0. Повторно подтверждены одна запись для 7bb4b74 и неизменность тега.
+
+[CI master](https://github.com/YaroslavTaranich/monino-tools-user/actions/runs/50840547026) прошёл проверку коммитов, npm ci, тесты, сборку и типизацию. Шаг проверки тега на ветке пропущен. Отдельно через GitHub API и локально сверены тег и origin/master. В теге package.json, обе версии lock и манифест содержат 2.2.0. Отдельного статуса Vercel при проверке не было. Production operations отключён, старый запуск 50639363046 оставался queued. На VPS не заходили. Рабочая ветка user осталась на 7bb4b74, корень 10e48fe на gitlink a85a415. В Infra на 4b8197b обновлены локальные документы.
+
+## 22.12.2026 — I8.2.1, независимая приёмка корня Monino Tools
+
+Локально на macOS в codex/i8-release-sync проверен 2b73822b2dd94cc93167e53fe3fac4e27fcf1da0, VERSION 1.2.0, CalVer 2026.12.21.1. На GitHub main и v1.1.2 совпали на 0d6c094, ветка кандидата и тег v1.2.0 не опубликованы. Gitlink и master компонентов совпали с тегами user v2.2.0 (6f99d66), API v2.0.0 (eda1299), admin v1.0.3 (ecdde69). Отдельно просмотрен c909e66 в codex/i8-api-checks. Изменены интеграционный тест ToolImage и форматирование migrate.ts. Для этого состава выпуск API не нужен.
+
+Прошли оба режима validate-release.sh, отказ при v1.1.2, Bash, 13 тестов корня без пропусков, 5 тестов user, ротация и WebDAV на loopback. Проверены приём тестового ZIP в Infra, запрет публикации до Docker и модели Compose с desktop-linux. SHA-256 дополнения 6a61477a6594d720bd58bb024b23071c5f3fec622062aae7558d0cb11ac9f31e совпал с отчётом. CI активен, MONINO_PUBLISH отсутствует. Production operations отключён, прежнее задание 50639363046 в очереди.
+
+По отчёту продукта проверены дисковый том через bind на Mac, пересоздание PostgreSQL, восстановление, переход user 2.1.0 → 2.2.0 и возврат. Полную репетицию, сборки и интеграцию API в основном чате не повторяли. В отчёте отмечено исчерпание места в Docker Desktop. Контроллер release.py задаёт базовый Compose и в live проверяет только app-network. Профиль Infra требует edge-monino. Совместная проверка управления до переключения обязательна. Кандидат принят для draft PR, I8.2.1 открыт. На Infra 4b8197b обновлены задачи локально. GitHub только на чтение, продуктовые файлы, VPS и настройки не менялись.
+
+## 22.12.2026 — I8.2.1, независимая проверка PR №7 Monino Tools
+
+[Черновик №7](https://github.com/YaroslavTaranich/monino-tools-nginx/pull/7) из codex/i8-release-sync в main открыт без конфликтов и автослияния. SHA 2b73822b2dd94cc93167e53fe3fac4e27fcf1da0 совпал с принятым локальным кандидатом. Main остался 0d6c094, последний тег v1.1.2. GitGuardian прошёл.
+
+[CI pull_request](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/50963447007) завершился успешно с первой попытки в 03:33:15 UTC. В [validate](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/50963447007/job/157331250235) подтверждены строгая проверка тегов, локальные сборки API, Admin и User с платформой linux/amd64, ротация, тест WebDAV, восстановление копии и проверка очистки образов. Из 13 тестов Python прошли 11. Для test_edge и test_selection нужен соседний checkout Infra. В основном чате на macOS с desktop-linux повторены все 13 без пропусков и строгий validate-release.sh. Publish пропущен. Артефактов запуска и записей GitHub Deployments для SHA нет. Подтверждения публикации в GHCR или работоспособности целевой топологии на VPS эта проверка не даёт.
+
+На Infra 4b8197b обновлены локальные задачи. PR и настройки не менялись, слияние и ручные запуски не выполнялись, доступа к production не было.
+
+## 22.12.2026 — I8.2.1, проверка Monino Tools после слияния
+
+[PR №7](https://github.com/YaroslavTaranich/monino-tools-nginx/pull/7) слит в main в 04:03:37 UTC. На GitHub подтверждён 3f35e1cb5205c8346222e65c677731c8587ecba4 с родителями 0d6c094 и 2b73822. Дерево 4f2b18fdcbaea0f4da021d13f5052be1df6958bf совпало с локальным кандидатом. [CI push](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/50968586114) прошёл. Validate подтвердил состав 2026.12.21.1, сборку трёх образов, ротацию, локальный WebDAV, восстановление и очистку образов. Из 13 тестов Python 11 прошли, два с соседним Infra пропущены. Все 13 ранее прошли локально на том же дереве.
+
+Publish пропущен, артефактов запуска и записей GitHub Deployments для SHA нет. Последний тег v1.1.2. GitHub проверен только на чтение. На Infra 4b8197b обновлены локальные задачи. Без ручных запусков и доступа к VPS.
+
+## 22.12.2026 — I8.2.1, контрольный CI Make Smeta
+
+По согласованию владельца временно включён Verify and package. [Запуск 50971569481](https://github.com/YaroslavTaranich/make-smata/actions/runs/50971569481) на GitHub main e81a231 успешно прошёл verify и image без публикации. Подтверждены push=false, пропуск входа в реестр и отсутствие релизного архива. Возвращён disabled_manually, незавершённых запусков Make Smeta нет. Секреты и переменные не менялись, VPS не затрагивался. Локальный Make Smeta остался на 6ab08f9 с прежними правками.
+
+На Infra 4b8197b локально записаны [итоговые SHA и контрольные суммы Compose](../docs/runbooks/i8-actions.md). Согласование условий выпуска Monino Tools остаётся открытым. Проверка GitHub Actions не подтверждает состояние внешних интеграций или VPS.
+
+## 22.12.2026 — I8.2.1, аудит GHCR без публикации
+
+На Infra 4b8197b локально подготовлен [порядок выпуска семи образов](../docs/runbooks/i8-ghcr.md). GitHub API подтвердил Make Smeta e81a231, 4stage 580d69c, Monino Tools 3f35e1c и ревизии master трёх компонентов Monino Tools. Локально прошли 10 тестов выбора релиза. Проверены правила семи репозиториев, настройки Actions, окружения и хранение для трёх источников и Infra. Основные ветки не защищены. Владелец единственный обнаруженный участник-человек в четырёх основных репозиториях. В Infra нет release-selection и опубликованного контракта 580d69c. В Monino Tools нет ghcr-release и тега v1.2.0. Make Smeta при включении флага допускает публикацию по push.
+
+Анонимный запрос тегов Manager успешен. GHCR вернул 403 для анонимных запросов pull шести остальных имён. GitHub API также отказал в чтении списка пакетов. Права записи и чтения приватных образов остались неподтверждёнными. Действия ограничены чтением метаданных и локальной документацией. Без публикаций, запуска Actions, изменений настроек или доступа к VPS.
+
+## 22.12.2026 — I8.2.1, локальная приёмка приватной публикации 4stage
+
+На Infra 4b8197b зафиксировано [решение 0013](../docs/decisions/0013-private-ghcr.md). На GitHub master 4stage остался 580d69c. Ветка codex/i8-private-ghcr чистая, локально проверены ac1edac (parse5 8.1.1) и 2f592d3d95c468bb6a490715845959d2106547e7. Сверены пять закреплённых SHA Actions с тегами. Только publish имеет packages: write. Storybook, код приложений и миграции не менялись.
+
+На Mac повторены bash -n, scripts/test-images.sh и scripts/test-release.sh с заглушками Docker. Отпечатки пяти файлов комплекта и пяти файлов миграций совпали с контрактом 580d69c. Отдельно упакован синтетический ZIP для cms.4stage.ru. Без регистрации SHA Infra его отклонила, с контрактом в памяти приняла, неверную сумму отклонила. Схема 64d7dc186878a344ba8589f0fdf89ac4ad9a855c4e45e98c1f9b7996487e8e18, API 4stage-page-leads-v1. Кандидат в постоянный контракт не добавлен.
+
+По отчёту 4stage прошли 26 тестов Payload и Chromium с имитацией Manager. В отдельном наборе CMS вне release.yml один сбой и два пропуска из-за английских селекторов. После временной замены прошли 4/4, исправление в ветку не вошло. Сборки образов пропущены из-за отсутствия места в Docker Desktop. В CI проверить три сборки и GitGuardian. Проверочная и публикационная сборки используют плавающую базу node:24-slim. Приватность, доступ по digest и реальный артефакт не проверены. Принято для draft PR. GitHub только на чтение. Без push, запуска workflow и доступа к VPS.
+
+## 22.12.2026 — I8.2.1, локальная приёмка приватного Manager
+
+Make Smeta, codex/i8-private-ghcr, 0e38f73 и ff9f108409b56a264fc2b5d260c5c160990c8a86 поверх e81a231. На GitHub проверены main и три SHA Actions. Deploy.yml отключён, ветка не защищена, ghcr-release и флаг отсутствуют. API метаданных нового пакета вернул 404 с доступными правами. Приватность и доступность имени не подтверждены. По отчёту продукта ARM64 прошла, сборка AMD64 под QEMU завершилась SIGSEGV. До слияния нужен нативный GitHub CI.
+
+На Mac повторены проверки условий публикации Ruby, синтаксис Bash и test-package.sh с имитацией Docker и возврата на установленный публичный образ. Реальный скрипт упаковки ff9f108 с синтетическим digest создал архив, принятый новым валидатором Infra в ZIP. Контракт API сохранён, platform и build_domain равны null. В Infra на 4b8197b для новых комплектов принят только make-smeta-manager-private. Для трёх продуктов отклоняется происхождение из push. Прошли 123 теста и репетиция I4 с выбором, повтором и откатом. Привязка Make Smeta в репетиции временно требует локальный коммит ff9f108. Полный Docker-стенд и сборка в основном чате не повторялись. Только локальные правки Infra, без изменения продуктов, GitHub, GHCR и VPS.
+
+## 22.12.2026 — I8.2.1, проект защиты GitHub
+
+На Infra 4b8197b локально подготовлены [инструкция](../docs/runbooks/i8-github-protection.md), генератор и тесты. На GitHub подтверждено отсутствие защиты основных веток и rulesets в семи репозиториях, второго участника-человека и целевых окружений не обнаружено. Предложен режим с обязательным PR без второго одобрения и подтверждением окружения владельцем. Решение ожидает согласования. Проверены 18 отключённых шаблонов правил и четыре описания окружений. На Mac прошли 127 тестов. Применение и проверка шаблонов на стороне GitHub не выполнялись.
+
+В черновике 4stage №9 на 2f592d3 от master 580d69c прошли [verify и images](https://github.com/YaroslavTaranich/4stage/actions/runs/50999453985), [Storybook build](https://github.com/YaroslavTaranich/4stage/actions/runs/50999453987) и GitGuardian. Publish и deploy пропущены. На момент проверки открытых PR Make Smeta не было, Verify and package отключён. GitHub только на чтение. Без изменений прав, запуска Actions, публикаций и доступа к VPS.
+
+## 22.12.2026 — I8.2.1, подготовка к включению защиты
+
+Владелец согласовал сохранение накопленных изменений Infra в main и поэтапное включение режима с одним владельцем. Перед включением GitHub API подтвердил права администратора, отсутствие rulesets и флагов публикации в семи репозиториях. Основные ветки совпали с аудитом. В очереди user остаётся прежняя операция. Она вне области изменений. Согласование не распространяется на выпуск тегов, публикацию образов или изменение VPS.

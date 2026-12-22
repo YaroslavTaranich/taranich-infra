@@ -30,7 +30,7 @@ python3 -B tests/rehearse_i4.py
 
 ## Сопоставление продуктовых форматов
 
-- [4stage](../../../4stage/deploy/upload.sh). Имя каталога задаёт версию. Принимаются ровно шесть файлов. Для добавления записи в [contracts.json](../../projects/first-stage/contracts.json) сверить API на выбранном SHA. Вычислить sources_sha256 для пяти путей STAGE_FILES из Git без генерируемого release.env, а payload_sha256 для всех файлов apps/cms/src/migrations на том же SHA. Обе описи используют алгоритм config_sha256 с путями от корня продукта. Схема связывает отпечаток Payload с файлами guard.sql и lead-limit.sql. Неизвестный коммит блокируется.
+- [4stage](../../../4stage/deploy/package.sh). Имя каталога задаёт версию. Принимаются ровно шесть файлов. Для добавления записи в [contracts.json](../../projects/first-stage/contracts.json) сверить API на выбранном SHA. Вычислить sources_sha256 для пяти путей STAGE_FILES из Git без генерируемого release.env, а payload_sha256 для всех файлов apps/cms/src/migrations на том же SHA. Обе описи используют алгоритм config_sha256 с путями от корня продукта. Схема связывает отпечаток Payload с файлами guard.sql и lead-limit.sql. Неизвестный коммит блокируется.
 - [Make Smeta](../../../make-smeta/deploy/release.py). Имя каталога, версия и SHA должны согласоваться. Проверяются release.json, опись файлов и штатный хеш упорядоченного списка SQL. Изменённый или лишний файл блокирует выбор.
 - [Monino Tools](../../../monino-tools-nginx/bundle.py). Проверяются release.json, VERSION, восемь полей release.env, версии компонентов, платформа и состав миграций. Импорт старых локальных образов по ID не принимается. Фактические SHA подмодулей связаны с выбором через контрольную сумму комплекта.
 

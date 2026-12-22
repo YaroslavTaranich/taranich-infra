@@ -95,7 +95,7 @@ class History(unittest.TestCase):
         for key, bad in [("commit", "b"*40), ("schema_sha256","a"*64), ("api","v2"),
                          ("config_sha256","b"*64), ("override_sha256","c"*64),
                          ("images",{}), ("images",{"manager":"ghcr.io/other/manager@sha256:"+"a"*64}),
-                         ("images",{"manager":"ghcr.io/yaroslavtaranich/make-smeta-manager:latest"})]:
+                         ("images",{"manager":"ghcr.io/yaroslavtaranich/make-smeta-manager-private:latest"})]:
             with self.subTest(field=key):
                 item = m.describe(m.SMETA, self.b)
                 item[key] = bad
