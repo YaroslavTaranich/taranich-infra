@@ -10,9 +10,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
-    "make-smeta": ("make-smeta", "ff9f108409b56a264fc2b5d260c5c160990c8a86"),
-    "first-stage": ("4stage", "580d69cabcaab0eeaa5ea4dd914b8b77207e993a"),
-    "monino-tools-nginx": ("monino-tools-nginx", "c1bee7711f2899ea45e17db0d4921c4e108ed375"),
+    "make-smeta": ("make-smeta", "5a0120f78149b7ade5bcf2711864453421b7b29e"),
+    "first-stage": ("4stage", "c34e211c26303e611c3115049403e9f84f4ed8cc"),
+    "monino-tools-nginx": ("monino-tools-nginx", "3f35e1cb5205c8346222e65c677731c8587ecba4"),
 }
 
 
@@ -73,7 +73,7 @@ def build(work, project, run):
             # A second synthetic combination, never a published root commit.
             old = versions["RELEASE_VERSION"]
             path = folder/"release.env"
-            path.write_text(path.read_text().replace(old, "2026.12.18.2"))
+            path.write_text(path.read_text().replace(old, "2026.12.21.2"))
             commit = "b"*40
         api = versions["API_COMMIT"]
         migrations = {}

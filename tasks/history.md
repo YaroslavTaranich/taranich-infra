@@ -431,3 +431,27 @@ Make Smeta, codex/i8-private-ghcr, 0e38f73 и ff9f108409b56a264fc2b5d260c5c16099
 После 127 тестов и репетиции I4 коммит e2e7eb579ec76546e6495a4fcef2f8ac70088cf4 отправлен в main taranich-infra. GitHub API подтвердил SHA. Затем применены и прочитаны обратно [14 наборов правил и четыре окружения](../docs/runbooks/i8-github-protection.md). Защищены все семь основных веток, CI обязателен в 4stage и monino-tools-nginx. На четырёх репозиториях Monino Tools запрещены перенос и удаление тегов v*. В корне создавать такие теги может только владелец. Старый v1.1.2 проверен по 0d6c094. Новый v1.2.0 не создавался.
 
 Согласование с одним владельцем допускает самоодобрение окружения, административный обход отключён. Фактическая выдача доступа при запуске не проверялась. PR №9 остался clean. Verify and package Make Smeta и Production operations User отключены. Отложены четыре требования CI. Без запуска workflow, изменения секретов, слияний, публикации образов и доступа к VPS. Сводка после применения подготовлена на локальной ветке codex/i8-protection-results.
+
+## 22.12.2026 — I8.2.1, приёмка Make Smeta №2
+
+[Черновик №2](https://github.com/YaroslavTaranich/make-smata/pull/2) открыт, конфликтов нет. GitHub подтвердил родителей тестового слияния ad6350157534053acac60c9f091edf002ae68909 — main e81a231 и codex/i8-private-ghcr ff9f108409b56a264fc2b5d260c5c160990c8a86. Локальный HEAD совпадает, git diff --check для диапазона прошёл.
+
+[Запуск pull_request](https://github.com/YaroslavTaranich/make-smata/actions/runs/51010909816) прошёл на ubuntu-latest. Проверены verify и image с build-manager.sh check для linux/amd64 и локальной загрузкой образа. Publish пропущен, артефактов нет. После CI Verify and package в disabled_manually, переменная репозитория MAKE_SMETA_PUBLISH отсутствует. Приватность и скачивание образа не проверялись.
+
+В Infra на codex/i8-protection-results обновлены только задачи. Отдельно согласовать включение CI и слияние, затем сверить main и обновить SHA репетиции I4. При приёмке без изменений GitHub и VPS.
+
+## 22.12.2026 — I8.2.1, сверка итогов 4stage №9
+
+GitHub подтвердил слияние [№9](https://github.com/YaroslavTaranich/4stage/pull/9) на c34e211c26303e611c3115049403e9f84f4ed8cc. Локальные деревья 2f592d3 и c34e211 совпадают. В [CI](https://github.com/YaroslavTaranich/4stage/actions/runs/51010601524) verify и images прошли, publish пропущен. [Storybook](https://github.com/YaroslavTaranich/4stage/actions/runs/51010601599) собран и опубликован. В Infra локально обновлены задачи. Регистрация SHA в контракте и репетиция I4 остаются открытыми. При сверке без изменений GitHub и доступа к VPS.
+
+## 22.12.2026 — I8.2.1, итоговая приёмка Make Smeta №2
+
+GitHub подтвердил [слияние №2](https://github.com/YaroslavTaranich/make-smata/pull/2) в main на 5a0120f78149b7ade5bcf2711864453421b7b29e с родителями e81a231 и ff9f108. Дерево 94f5f915bef6a1dddea589a3fe0baab448aad6ae совпало с локальным кандидатом. В [CI push](https://github.com/YaroslavTaranich/make-smata/actions/runs/51013281249) verify и image для linux/amd64 прошли в режиме проверки, publish пропущен, артефактов нет. После запуска GitHub API подтвердил disabled_manually и отсутствие MAKE_SMETA_PUBLISH в переменных репозитория.
+
+В Infra на codex/i8-protection-results локально обновлены задачи. Для репетиции I4 потребуется получить объект слияния в локальном Make Smeta. Публикацию и скачивание из GHCR не проверяли. При приёмке без изменений GitHub, продуктового репозитория и VPS.
+
+## 22.12.2026 — I8.2.1, локальная репетиция после слияний
+
+В codex/i8-protection-results обновлены [контракт Payload](../projects/first-stage/contracts.json), [репетиция I4](../tests/rehearse_i4.py) и [порядок выпуска](../docs/runbooks/i8-ghcr.md). Деревья 4stage c34e211, Make Smeta 5a0120f и Monino Tools 3f35e1c совпали с принятыми кандидатами. Недостающие объекты получены без смены веток. Контрольные суммы исходников комплекта и миграций Payload совпали с 580d69c, прежние записи сохранены.
+
+Локально прошли 127 тестов и репетиция трёх продуктов с имитацией артефактов и digest. Проверены выбор A, переход на B, повтор B и возврат на A без изменения состояния соседних продуктов. Вторая версия Monino Tools 2026.12.21.2 синтетическая. Образы не скачивались, реальные Actions, GHCR и VPS в репетиции не участвовали. Дальше PR Infra и настройка доступа к артефактам.
