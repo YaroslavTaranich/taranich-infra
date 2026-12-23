@@ -475,3 +475,91 @@ Digest sha256:60a24d0d823ffc9972f33dc9b6de878ea220e177479a2bb47a9f294f05dd0432 �
 ## 22.12.2026 — I8.2.1, каталог local Make Smeta
 
 Владелец согласовал продолжение с текущим digest и один запуск выбора local из защищённой main. В Infra на базе 0de5b31 создана [запись Make Smeta](../environments/local/releases/make-smeta/5a0120f78149b7ade5bcf2711864453421b7b29e-51023076892-1.json). По исходникам Git и digest пересобран эталонный манифест. Реальный ZIP 17532477775 повторно прошёл проверку по записи через API владельца. Локально прошли 13 тестов выбора. Попытка 2 и production отклонены без записи. Это не проверка скачивания слоёв GHCR. Для подтверждения доступа приложения требуется select-release.yml из main.
+
+## 22.12.2026 — I8.2.1, выбор Manager остановлен до скачивания
+
+На main Infra 76e89c9 после подтверждения release-selection [запуск 51067877160](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51067877160/job/157680617297) прошёл проверку записи local. При импорте ключа actions/create-github-app-token сообщил Invalid keyData, ошибка разбора ASN.1. Токен не получен, проверка артефакта пропущена. Причина повреждения или несовместимости входных данных не установлена. Нужна проверка исходного PEM и повторное сохранение секрета. Повторных запусков, публикаций и доступа к VPS не было.
+
+## 22.12.2026 — I8.2.1, вторая попытка выбора Manager
+
+Владелец сообщил о неполном копировании ключа при первой настройке. GitHub API подтвердил обновление секрета в 13:30 UTC и совпадение Client ID. На 76e89c9 [повторное задание](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51067877160/job/157689499456) после подтверждения окружения снова приняло каталог и остановилось на Invalid keyData при импорте ключа. Токен не выдан, артефакт не скачивался. До новой попытки требуется проверка исходного PEM. Без публикаций и доступа к VPS.
+
+## 22.12.2026 — I8.2.1, третья попытка выбора Manager
+
+После изменения ARTIFACT_APP_PRIVATE_KEY в 13:39 UTC [задание на 76e89c9](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51067877160/job/157694885928) прошло проверку каталога local. Выдача токена остановилась с Invalid keyData и Failed to read private key. Проверка артефакта пропущена. Проверить действующий исходный PEM до замены секрета. Новых запусков и изменений production при сверке не было.
+
+## 22.12.2026 — I8.2.1, успешный выбор Make Smeta через GitHub App
+
+Новый ключ проверен на Mac через OpenSSL, Node.js и GitHub API. Секрет release-selection обновлён в 13:52 UTC. Лишняя пара от заблокированной загрузки отозвана, исходная сохранена по согласованию. На main Infra 76e89c9 [попытка 4](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51067877160/job/157703988335) прошла после подтверждения владельца. Проверены запись local, получение временного токена для make-smata и комплект выпуска 51023076892, попытка 1, артефакт 17532477775. Журнал подтвердил отзыв токена. Проверка не включала скачивание слоёв GHCR или доступ к VPS.
+
+## 22.12.2026 — I8.2.1, проверка Manager и создание пакетов 4stage
+
+На Infra 76e89c9 после [контрольного CI 4stage](https://github.com/YaroslavTaranich/4stage/actions/runs/51075846124) на c34e211 проверены verify, images и пропуск publish. На временной ветке make-smata e66ba18 [скачивание Manager](https://github.com/YaroslavTaranich/make-smata/actions/runs/51077717503) по digest из local прошло на ubuntu-24.04. Платформа linux/amd64, версия, источник и ревизия 5a0120f совпали. Контейнер не запускался. Это проверка доступа GitHub Actions, доступ с VPS не проверялся.
+
+На временной ветке 4stage e333059 [пустые образы](https://github.com/YaroslavTaranich/4stage/actions/runs/51077902915) опубликованы без checkout из FROM scratch. Все три изначально публичных пакета переведены в Private через интерфейс GitHub. После смены видимости анонимные запросы дали 401. Обе временные ветки удалены с проверкой SHA. Основные ветки продуктов не менялись. На VPS действий не было.
+
+## 22.12.2026 — I8.2.1, запуск выпуска 4stage
+
+На защищённой master c34e211 после повторной проверки отказа анонимному клиенту для трёх пакетов заданы CMS_DOMAIN=cms.4stage.ru и временный FIRST_STAGE_PUBLISH=true. Один [запуск release.yml](https://github.com/YaroslavTaranich/4stage/actions/runs/51086562226) с publish=true. Verify прошёл. Локальная сверка файлов комплекта и миграций с контрактом Infra 76e89c9 прошла. Подтверждение ghcr-release остаётся за владельцем. После окончания убрать временный флаг, проверить результат и видимость пакетов. VPS не затрагивался.
+
+## 22.12.2026 — I8.2.1, проверка выпуска 4stage
+
+После подтверждения владельцем ghcr-release [запуск 51086562226](https://github.com/YaroslavTaranich/4stage/actions/runs/51086562226) завершился успешно с первой попытки. FIRST_STAGE_PUBLISH удалён, отсутствие проверено, CMS_DOMAIN=cms.4stage.ru сохранён. Версия c34e211c26303e611c3115049403e9f84f4ed8cc-51086562226-1. На Infra 76e89c9 локально проверены источник артефакта 17559768259, digest ZIP, контрольная сумма tar.gz, пять файлов из master c34e211 и контракт комплекта. SHA-256 tar.gz `3589594f987e4ab15f78ba7b354b2e76edebee9734021522439494c4a6e1687c`.
+
+В интерфейсе GHCR все три пакета Private, содержат linux/amd64. Тег и digest индекса совпали с комплектом.
+
+| Пакет | SHA-256 индекса |
+|---|---|
+| 4stage-web | `15ddae9937ef545878728ea985af7258578cff54444fd83d3d917163f447e2b0` |
+| 4stage-cms | `4b0dc94ecd96922fddb922e7e72cef8e95a716b975f63c7c7745ac211a19d6b9` |
+| 4stage-migrate | `a9303c12b3f9abe23adbc127ed27cd5e8bbef5c163937d2a88a0f1256043b7bf` |
+
+Отдельно согласовать pull на чистом runner и затем регистрацию в каталоге Infra с выбором local. VPS и Monino Tools не затрагивались.
+
+## 22.12.2026 — I8.2.1, скачивание 4stage и регистрация local
+
+На временной ветке 4stage 80a526a [runner ubuntu-24.04](https://github.com/YaroslavTaranich/4stage/actions/runs/51093103035) с packages read скачал web, cms и migrate по digest. Проверены RepoDigests, linux/amd64, источник, ревизия и версия. Контейнеры не запускались. Ветка удалена после сверки SHA.
+
+Артефакт 17559768259 повторно проверен по контракту, архиву и трём digest. Прошли 23 теста и локальный plan. [PR №4](https://github.com/YaroslavTaranich/taranich-infra/pull/4) с одной записью local d0a2dab слит в main Infra на c220a0e. [Запуск select-release](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51095593965) для first-stage с target=local ожидает подтверждения release-selection. Результат проверки через GitHub App пока неизвестен. Production не затрагивался.
+
+## 22.12.2026 — I8.2.1, проверка 4stage через GitHub App
+
+[Проверка 4stage](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51095593965/job/157776791691) на main Infra c220a0e завершилась успешно. Подтверждён выбор local / first-stage / c34e211c26303e611c3115049403e9f84f4ed8cc-51086562226-1. GitHub App предоставил доступ к 4stage, проверены источник и содержимое артефакта 17559768259. В журнале действия подтверждён отзыв временного токена. Развёртывания и обращений к VPS не было. Следующим остаётся Monino Tools.
+
+## 23.12.2026 — I8.2.1, подготовка GHCR Monino Tools
+
+На main 3f35e1c состав 2026.12.21.1 совпал с тегами User v2.2.0 (6f99d66), API v2.0.0 (eda1299) и Admin v1.0.3 (ecdde69). Локально validate-release.sh с проверкой тегов прошёл на совпадающем дереве 2b73822. Правила v* запрещают обновление и удаление. ghcr-release ограничено тегами v* и требует подтверждения владельца. MONINO_PUBLISH отсутствовал.
+
+22 декабря [первая попытка](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51099179553) остановилась на unknown blob. [Повтор через Buildx](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51101080050) на a3c99f9 создал monino-tools-user, monino-tools-api и monino-tools-admin с тегом i8-visibility-51101080050 из FROM scratch без checkout. Все три пакета изначально Public, переведены в Private с сохранением привязки к корню. 23 декабря анонимный запрос вернул 401 для каждого. Временная ветка удалена после сверки SHA. Main не менялась. Приложения не публиковались, VPS не затрагивался.
+
+## 23.12.2026 — I8.2.1, защищённый тег Monino Tools
+
+После согласования создан refs/tags/v1.2.0 в monino-tools-nginx. Через GitHub API и в CI подтверждён SHA 3f35e1cb5205c8346222e65c677731c8587ecba4. Версия корня 1.2.0, состав 2026.12.21.1. [CI тега](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51226720991) завершился с validate success и publish skipped. Прошли сверка тегов, 13 тестов, сборка трёх приложений, проверки резервирования, восстановления, WebDAV и очистки. MONINO_PUBLISH не включали. Публикация рабочих образов требует отдельного согласования. Production не затрагивался.
+
+## 23.12.2026 — I8.2.1, приватная публикация Monino Tools
+
+[Выпуск Monino Tools](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51229324554) с v1.2.0 (3f35e1c), попытка 1, состав 2026.12.21.1. После подтверждения ghcr-release прошли validate и publish. Runner скачал три образа по digest для linux/amd64 и проверил com.moninotools.inputs. До и после выпуска анонимный запрос pull вернул 401 для всех трёх пакетов. MONINO_PUBLISH удалён, отсутствие и пустая очередь CI подтверждены.
+
+На Infra c220a0e проверен артефакт 17620411693 (истекает 23.03.2027 в 02:34 UTC). SHA-256 ZIP совпал с GitHub, архива и манифеста — с CI. Сверены 25 файлов из тега, три gitlink, девять миграций API и digest из журнала скачивания. Проверки validate_source и check_bundle прошли без исполнения кода комплекта.
+
+| Объект | SHA-256 |
+|---|---|
+| monino.tar.gz | 57020918fc40725a94b2f7d024b3d4447c23b6e98be469c38d74c9a95ea21eda |
+| release.json | 0129d59fc50559f010e5536f3d40653ac07968f2eba5f6404cd738fd700a19e0 |
+| api | 6229ed47f6051507b0e4647a36cd55c37b3ad90c68cadbe614ae40d658c8b67c |
+| admin | d96a089d203321c7e2c4df5f5714e5560c73e7d6205161009718b7bb84b464bd |
+| user | 1a0fd3446ae85fcb58e9e2637b8320536ab46ff3056b91e9af02006c66c49f26 |
+
+Отдельный runner, проверка всех меток и выбор local через GitHub App остаются впереди. VPS не затрагивался.
+
+## 23.12.2026 — I8.2.1, независимый pull Monino Tools и регистрация local
+
+[Проверка на ubuntu-24.04](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51230981735) на abe742f с packages read прошла без checkout и запуска контейнеров. Для каждого из трёх образов сверены RepoDigests, linux/amd64, версия, ревизия и хеш параметров сборки. Временная ветка удалена после сверки SHA.
+
+Повторно проверены артефакт 17620411693, 25 файлов и 9 миграций. Прошли локальный plan и 23 теста. [PR №5](https://github.com/YaroslavTaranich/taranich-infra/pull/5) с одной записью local на 2a602c5 слит в main на 34893b9. Деревья совпали. [Проверка local](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51231584721) для monino-tools-nginx 2026.12.21.1 ожидает подтверждения release-selection. Production не затрагивался.
+
+## 23.12.2026 — завершение I8.2.1
+
+[Проверка Monino Tools](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51231584721/job/158246028188) из main Infra 34893b9 прошла для local / monino-tools-nginx / 2026.12.21.1. Все восемь шагов успешны, включая проверку артефакта 17620411693. В журнале подтверждены SHA, выбранная версия и отзыв токена GitHub App.
+
+Выпуски Make Smeta, 4stage и Monino Tools прошли независимое скачивание на GitHub runner и проверку комплектов через GitHub App. На 34893b9 локально заново проверены три записи local, семь разных ссылок по digest, отсутствие записей production и 23 теста выбора и выпуска. Обязательные проверки PR для Make Smeta и компонентов Monino Tools остаются условными до подтверждения постоянно работающего CI. Права VPS на GHCR и восстановление рабочей копии не проверялись. Следующий локальный шаг — репетиция I8.3 с edge-monino.

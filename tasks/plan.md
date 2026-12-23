@@ -125,10 +125,20 @@
 - [x] Сверить три репозитория GitHub App по снимку владельца. [PR Infra №2](https://github.com/YaroslavTaranich/taranich-infra/pull/2) вошёл в main на 0de5b31.
 - [x] Проверить [выпуск Manager](https://github.com/YaroslavTaranich/make-smata/actions/runs/51023076892), сверить комплект и закрыть обнаруженный публичный доступ.
 - [x] Принять digest Manager для local, сверить запись с реальным артефактом 17532477775.
-- [ ] Проверить [видимость новых пакетов](../docs/runbooks/i8-ghcr.md) перед следующими выпусками.
-- [ ] Проверить выдачу токена и чтение одобренного артефакта с target=local из main Infra.
-- [ ] Проверить приватность пакетов, отдельно настроить доступ Infra к артефактам. Для Make Smeta и компонентов Monino Tools включать обязательные проверки только после подтверждения работы CI на PR.
-- [ ] До выпуска Monino Tools перепроверить защиту тегов и ghcr-release, согласовать создание v1.2.0 и публикацию.
+- [x] Проверить авторизованный pull Manager на GitHub runner по digest, платформу и метки.
+- [x] Проверить [видимость пакетов 4stage](../docs/runbooks/i8-ghcr.md) на пустых образах, закрыть все три и проверить отказ анонимному клиенту.
+- [x] Сверить три приватных образа 4stage с комплектом 17559768259 и контрактом c34e211.
+- [x] Проверить pull трёх образов 4stage по digest и зарегистрировать выпуск для local в [PR №4](https://github.com/YaroslavTaranich/taranich-infra/pull/4).
+- [x] Проверить выбор комплекта 4stage через GitHub App с target=local. [Проверка 4stage](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51095593965/job/157776791691) прошла, токен отозван.
+- [x] Проверить видимость новых пакетов Monino Tools. Все три Private, анонимное чтение отклонено.
+- [x] Слить [PR №3](https://github.com/YaroslavTaranich/taranich-infra/pull/3) и проверить принятие записи local до авторизации на 76e89c9.
+- [x] Проверить выдачу токена и чтение артефакта Make Smeta 17532477775 с target=local из main Infra. [Токен отозван](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51067877160/job/157703988335).
+- [x] Проверить приватность семи пакетов и доступ Infra к трём комплектам через GitHub App. Для Make Smeta и компонентов Monino Tools включать обязательные проверки только после подтверждения работы CI на PR.
+- [x] Сверить защиту тегов, ghcr-release и SHA компонентов Monino Tools.
+- [x] Создать v1.2.0 на 3f35e1c и проверить [CI тега](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51226720991) без публикации.
+- [x] Опубликовать три приватных образа Monino Tools и сверить комплект 17620411693.
+- [x] Проверить скачивание и метки на отдельном runner и зарегистрировать 2026.12.21.1 в Infra.
+- [x] Проверить выбор Monino Tools через GitHub App с target=local. [Проверка Monino Tools](https://github.com/YaroslavTaranich/taranich-infra/actions/runs/51231584721/job/158246028188) прошла, токен отозван.
 - [x] Сверить итоговые SHA, CI и действия проверенных workflow трёх продуктов. [Пересчитаны суммы Compose-дополнений](../docs/runbooks/i8-actions.md). Перед выбором релиза повторить сверку.
 
 #### I8.3 · Проверка инфраструктуры до переключения
