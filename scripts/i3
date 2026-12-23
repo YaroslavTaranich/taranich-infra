@@ -117,11 +117,14 @@ class Stand:
         except RuntimeError as err:
             raise RuntimeError(f"{product} {args[0]}: {err}") from None
 
+    def project_name(self, product):
+        return self.prefix+"-"+product
+
     def models(self):
         print(self.prefix, flush=True)
         for p in PROJECTS:
             model = json.loads(self.compose(p, "config", "--format", "json"))
-            validate(p, model, self.prefix+"-"+p, self.edges[p], self.integration)
+            validate(p, model, self.project_name(p), self.edges[p], self.integration)
             self.models_by_project[p] = model
             print(p, "OK", " ".join(model["services"]), flush=True)
 
@@ -217,27 +220,33 @@ class Stand:
                   logging["Config"].get("max-file") == "3", name+" resource drift")
         print("OK: memory, CPU, log rotation", product, len(names), flush=True)
 
+    def service_name(self, product, service):
+        return f"{self.project_name(product)}-{service}-1"
+
+    def start_product(self, p):
+        services = self.models_by_project[p]["services"]
+        self.compose(p, "up", "--no-start", "--no-build", "--pull", "never")
+        self.check_resources(p, services)
+        pending = set(services)
+        while pending:
+            ready = sorted(s for s in pending if not pending.intersection(services[s].get("depends_on", {})))
+            check(ready, "dependency cycle")
+            for service in ready:
+                print("starting", p, service, flush=True)
+                if p == "monino" and service == "api":
+                    self.seed()
+                if p == "stage" and service == "web":
+                    self.seed_stage()
+                mode = "healthy" if "healthcheck" in services[service] else "running" if service == "storage" else "done"
+                container = self.service_name(p, service)
+                self.copy_inputs(p, service, container)
+                self.start(container, mode)
+                pending.remove(service)
+
     def exercise(self, proxy=None):
-        for p in ("smeta", "stage", "monino"):
-            services = self.models_by_project[p]["services"]
-            self.compose(p, "up", "--no-start", "--no-build", "--pull", "never")
-            self.check_resources(p, services)
-            pending = set(services)
-            while pending:
-                ready = sorted(s for s in pending if not pending.intersection(services[s].get("depends_on", {})))
-                check(ready, "dependency cycle")
-                for service in ready:
-                    print("starting", p, service, flush=True)
-                    if p == "monino" and service == "api":
-                        self.seed()
-                    if p == "stage" and service == "web":
-                        self.seed_stage()
-                    mode = "healthy" if "healthcheck" in services[service] else "running" if service == "storage" else "done"
-                    container = f"{self.prefix}-{p}-{service}-1"
-                    self.copy_inputs(p, service, container)
-                    self.start(container, mode)
-                    pending.remove(service)
-        networks = {edge: {self.prefix+"-"+p+"-"+s+"-1" for s in ALIASES[p]}
+        for product in ("smeta", "stage", "monino"):
+            self.start_product(product)
+        networks = {edge: {self.service_name(p, s) for s in ALIASES[p]}
                     for p, edge in self.edges.items()}
         if proxy:
             for members in networks.values():
@@ -254,7 +263,7 @@ class Stand:
             for service, spec in model["services"].items():
                 if "healthcheck" not in spec and service != "storage":
                     continue
-                container = f"{self.prefix}-{p}-{service}-1"
+                container = self.service_name(p, service)
                 attached = execute(["docker", "inspect", "-f",
                                     "{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}",
                                     container]).split()
