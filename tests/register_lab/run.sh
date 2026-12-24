@@ -2,7 +2,13 @@
 # Explicit local-only Linux ARM64 lab. No host socket, directories or network in the nested host.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[[ ${1:-} == --isolated-desktop && $# == 1 ]]
+[[ ${1:-} == --isolated-desktop && ( $# == 1 || ( $# == 2 && $2 == --ports ) ) ]]
+steps=(prepare setup restore_copy listeners register return_edge)
+extra=""
+if [[ ${2:-} == --ports ]]; then
+    steps=(prepare setup ports)
+    extra="openssh-server openssh-client"
+fi
 [[ -z ${DOCKER_HOST:-}${DOCKER_CONTEXT:-}${DOCKER_TLS_VERIFY:-} ]]
 [[ $(docker context show) == desktop-linux ]]
 [[ $(docker context inspect --format '{{.Endpoints.docker.Host}}') == "unix://$HOME/.docker/run/docker.sock" ]]
@@ -39,9 +45,10 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 python3 -B tests/register_lab/inputs.py "$tmp/inputs"
-docker build --pull=false -q -t "$tag" - <<'EOF'
+docker build --build-arg "EXTRA=$extra" --pull=false -q -t "$tag" - <<'EOF'
 FROM taranich-i8-lab:ubuntu24
-RUN apt-get -o Acquire::Retries=1 update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends docker.io docker-registry curl && apt-get clean
+ARG EXTRA
+RUN apt-get -o Acquire::Retries=1 update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends docker.io docker-registry curl $EXTRA && apt-get clean
 EOF
 image=$(docker image inspect "$tag" -f '{{.Id}}')
 echo "Starting $lab"
@@ -74,7 +81,10 @@ docker cp "$binary" "$cid":/usr/local/bin/docker-compose
 docker cp "$tmp/inputs/." "$cid":/lab/
 docker cp tests/register_lab/. "$cid":/lab/
 docker image save "${images[@]}" | docker exec -i "$cid" docker load --quiet
-for step in prepare setup restore_copy listeners register return_edge; do
+if [[ ${2:-} == --ports ]]; then
+    docker cp platform/proxy/Caddyfile.monino-transition "$cid":/lab/transition
+fi
+for step in "${steps[@]}"; do
     echo "Step $step"
     docker exec -w /lab "$cid" python3 -B "$step.py"
 done
