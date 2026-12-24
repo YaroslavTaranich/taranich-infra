@@ -607,3 +607,17 @@ Infra main 20826e7 с местными изменениями. Добавлен�
 ## 2026-12-23 · I8.3 · Слияние PR №9 Monino Tools
 
 [PR №9](https://github.com/YaroslavTaranich/monino-tools-nginx/pull/9) слит владельцем в main на 8b2fc6dabda7208ebb923e5f2ae18a7f537fb281. Все четыре Git-объекта совпали с c7e2daa, иных изменений относительно ac7a31b нет. Тег v1.2.0 остаётся на 3f35e1c. [CI push](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51314906570) успешен, validate прошёл, publish пропущен, артефактов 0. На Ubuntu 23 теста прошли, 5 пропущены без соседнего Infra. На Mac в codex/i8-3-controller-package на c7e2daa повторно подтверждены состав 2026.12.21.1 и все 28 тестов. Infra main 20826e7 с локальными изменениями. Доставка и репетиция перехода остаются открытыми. Доступ к VPS не выполнялся.
+
+## 2026-12-23 · I8.3 · Слияние Infra и локальный возврат
+
+[PR №7](https://github.com/YaroslavTaranich/taranich-infra/pull/7) слит в main на 00aebf3, дерево совпало с fdf8e4d. До слияния прошли 147 локальных тестов, автоматического запуска Actions на PR не было.
+
+После слияния локально изменён scripts/i3_proxy.py и добавлены tests/rehearse_monino_return.py и tests/test_monino_return.py. На Mac ARM64 с Compose 5.4.0 прошли 151 тест и [репетиция с двумя копиями](../docs/runbooks/i8-monino-edge.md). Восстановлены синтетические БД и файлы, при переключениях ошибок 0 из 320 проб, данные сохранены, стенд очищен. Измерения исключают остановку записи для снимка. Штатный register, рабочий архив, VPS и внешние DNS не затрагивались. Новые изменения после PR локальные.
+
+## 2026-12-23 · I8.3 · Штатная регистрация на восстановленной копии
+
+Infra main 00aebf3 с локальными изменениями в tests/register_lab и документации. Monino Tools c7e2daa, контроллер ac7a31b. На Mac ARM64 в отдельном Docker 29.1.3 с Compose 5.4.0 [проверены регистрация и возврат](../docs/runbooks/i8-monino-edge.md). После устранения проблемы с cgroup пройдены пошаговая репетиция и чистый повтор одной командой. Временный Registry на loopback, тестовые образы User 2.1.0, API 2.0.0, Admin 1.0.3 и синтетические данные. Подтверждены verify, восстановление, штатный register, отказ повторного register и сохранность обоих указателей. На каждом прогоне 15 из 15 HTTPS-проб nginx → Caddy → nginx. Временные стенды удалены. VPS, внешний GHCR, рабочий архив и GitHub Actions не использовались. I8.3 открыт до проверки целевого состава и внешних зависимостей.
+
+## 2026-12-24 · I8.3 · Приватные образы и регистрация на AMD64
+
+Infra main 00aebf3 с локальными изменениями. После двух неудачных попыток на временной ветке Monino Tools [проверка 1a9cd20](https://github.com/YaroslavTaranich/monino-tools-nginx/actions/runs/51483794717) прошла на GitHub ubuntu-24.04 x86_64 с Compose 5.4.0. Приняты исходный комплект, три приватных digest, verify, синтетическое восстановление, register и отказ повторного register. При возврате nginx → Caddy → nginx прошли 15 из 15 HTTPS-проб. [Ограничения и причины повторов](../docs/runbooks/i8-monino-edge.md). Ветка codex/i83-register-amd64-8b2fc6d удалена, main осталась на 8b2fc6d, тег v1.2.0 на 3f35e1c. Новых публикаций и артефактов нет. VPS и рабочая копия от 20 ноября не использовались.
