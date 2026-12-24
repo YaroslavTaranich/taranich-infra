@@ -75,7 +75,7 @@ def caddy(stand, execute, switch=False):
 
 
 @contextmanager
-def local_proxy(stand, execute, switch=False, joint=False):
+def local_proxy(stand, execute, switch=False, joint=False, *, legacy_source=None):
     with caddy(stand, execute, switch) as (name, env, password, cert):
         https = env["HTTPS_PORT"]
 
@@ -102,6 +102,16 @@ def local_proxy(stand, execute, switch=False, joint=False):
             verify_joint(stand, "before")
         if switch:
             from i3_switch import legacy
+            if legacy_source is not None:
+                # Only the old listener may join the disposable source edge.
+                source = legacy_source.edges["monino"]
+                if source == stand.edges["monino"] or source != legacy_source.prefix + "-edge-monino":
+                    raise RuntimeError("Expected a separate Monino source")
+                owner = execute(["docker", "network", "inspect", source, "--format",
+                                 '{{index .Labels "infra.rehearsal"}}'])
+                if owner != legacy_source.prefix:
+                    raise RuntimeError("Unexpected source network owner")
+                env = dict(env, MONINO_EDGE=source)
             with legacy(stand, execute, env) as old:
                 probe(False, old)
         else:
