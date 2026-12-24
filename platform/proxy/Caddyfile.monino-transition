@@ -1,0 +1,53 @@
+{
+	admin off
+	auto_https off
+	servers {
+		strict_sni_host
+	}
+}
+
+(defaults) {
+	encode zstd gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+	}
+}
+
+(client) {
+	header_up -Forwarded
+	header_up X-Real-IP {remote_host}
+	header_up X-Forwarded-For {remote_host}
+	header_up X-Forwarded-Proto https
+	header_up X-Forwarded-Host {http.request.hostport}
+}
+
+http://moninotools.ru, http://admin.moninotools.ru, http://api.moninotools.ru {
+	redir https://{host}{uri} 308
+}
+
+https://moninotools.ru {
+	tls /certs/moninotools.ru.crt /certs/moninotools.ru.key
+	import defaults
+	reverse_proxy monino-user:3000 {
+		import client
+	}
+}
+
+https://admin.moninotools.ru {
+	tls /certs/admin.moninotools.ru.crt /certs/admin.moninotools.ru.key
+	import defaults
+	reverse_proxy monino-admin:80 {
+		import client
+	}
+}
+
+https://api.moninotools.ru {
+	tls /certs/api.moninotools.ru.crt /certs/api.moninotools.ru.key
+	import defaults
+	reverse_proxy monino-api:3000 {
+		import client
+	}
+}
