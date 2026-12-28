@@ -66,6 +66,8 @@ def diagnosis(sources):
 
 
 class History:
+    signals = SIGNALS
+
     def __init__(self, folder, profile="stand"):
         require(profile in ("stand", "demo"), "invalid local profile")
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -91,9 +93,9 @@ class History:
 
     def record(self, source, states, values, now=None):
         at = time.time() if now is None else now
-        require(set(states) == SIGNALS[source] and all(v in ("ok","failed","unknown")
+        require(set(states) == self.signals[source] and all(v in ("ok","failed","unknown")
                 for v in states.values()), "invalid signals")
-        require(set(values) <= SIGNALS[source] and all(type(v) in (float, int) and math.isfinite(v)
+        require(set(values) <= self.signals[source] and all(type(v) in (float, int) and math.isfinite(v)
                 for v in values.values()), "invalid measurements")
         with self.connection(write=True) as db:
             row = db.execute("SELECT at,states FROM samples WHERE source=? ORDER BY at DESC LIMIT 1",

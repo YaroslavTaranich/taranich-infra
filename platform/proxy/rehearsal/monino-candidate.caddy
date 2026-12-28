@@ -1,0 +1,6 @@
+# Import inside each TLS site of the loopback-only candidate listener.
+@candidate {
+	method GET
+	path /.well-known/taranich-infra/monino-candidate
+}
+respond @candidate "monino-tools-infra/v1" 200

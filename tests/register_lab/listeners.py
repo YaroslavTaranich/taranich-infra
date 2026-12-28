@@ -4,7 +4,7 @@ from prepare import isolated, docker, check, run
 from setup import authorities
 
 
-def listeners(source):
+def old_listener(source):
     nginx = Path('nginx.conf').read_text().replace('monino.localhost','moninotools.ru')
     nginx = nginx.replace('http://monino-', 'http://').replace('PUBLIC_PORT','443')
     Path('old.conf').write_text(nginx)
@@ -16,12 +16,18 @@ def listeners(source):
     docker('cp','old.conf','old:/etc/nginx/conf.d/default.conf')
     docker('network','connect',source.host.project+'_app-network','old')
     docker('start','old')
+
+
+def new_listener(read_only=False):
     config = Path('Caddyfile').read_text()
     text = config.split('http://monino.localhost,')[0]
     text += '\nmonino.localhost {'+config.split('\nmonino.localhost {',1)[1].split('\nwww.stage.localhost {')[0]
     check(text.count('import defaults')==3, 'unexpected routes')
     text = text.replace('monino.localhost','moninotools.ru').replace('import defaults',
                     'import defaults\n\ttls /run/new.crt /run/new.key')
+    if read_only:
+        text = text.replace('(defaults) {', '(defaults) {\n\t@write not method GET HEAD OPTIONS\n\trespond @write 503')
+        check(text.count('respond @write 503') == 1, 'missing write fence')
     Path('new.conf').write_text(text)
     args = []
     for name in ('moninotools.ru','admin.moninotools.ru','api.moninotools.ru'):
@@ -32,6 +38,11 @@ def listeners(source):
     for ext in ('key','crt'):
         docker('cp','new.'+ext,'new:/run/new.'+ext)
     docker('start','new')
+
+
+def listeners(source):
+    old_listener(source)
+    new_listener()
 
 
 def probe(side):
