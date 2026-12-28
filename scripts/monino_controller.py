@@ -8,14 +8,17 @@ import sys
 import tempfile
 import uuid
 
-from operation import Busy, append, disk, host_lock, sync
+from operation import Busy, append, disk, host_lock, monino_home, sync
 import pinned_compose
 from release_manifest import SHA, digest, matches, require
 
-ROOT = Path(__file__).resolve().parents[1] / ".local" / "i83-host"
+ROOT = Path(__file__).resolve().parents[1] / ".local" / "i83-host" / "var/lib/taranich"
 MODES = {"release.py": 0o644, "bundle.py": 0o644, "deploy.sh": 0o755, "rollback.sh": 0o755}
 MANIFEST = "controller.json"
+PARALLEL_COMMIT = "dd738f0d44cb80c5ea23c9a91ef24ebebdb08b28"
 PINS = {
+    PARALLEL_COMMIT:
+        "51483c6dac2b662ab4377a69b7c3ab8160a5e4ad26dce57c4d41093db8118773",
     "ac7a31b125f165cb369a72ea4dceb9bb51998ec4":
         "2c9459e2514ce4e1220047ac894559c387cb8698090af938e4dac9fc06ebbfaa",
 }
@@ -123,9 +126,11 @@ def operate(root, action, source=None, commit=None):
         if action == "status":
             return current, previous
         require(action in ("install", "rollback"), "unknown operation")
-        require(not (root / "monino-i2").is_symlink(), "foreign product directory")
-        for name in ("i5-frozen.json", "pending.json", "monino-i2/pending.json", "monino-tools-current"):
-            require(not os.path.lexists(root / name), "frozen, pending or managed installation")
+        home = monino_home(root)
+        require(not (home / "monino-i2").is_symlink(), "foreign product directory")
+        for path in (root / "i5-frozen.json", root / "pending.json", home / "monino-i2/pending.json",
+                     home / "monino-tools-current", home / "monino-tools-infra"):
+            require(not os.path.lexists(path), "frozen, pending or managed installation")
         if action == "rollback":
             require(previous is not None, "no approved previous controller")
             commit = previous

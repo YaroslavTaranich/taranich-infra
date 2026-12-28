@@ -41,6 +41,10 @@ def main():
     source,target = authorities()
     def state(rel):
         return original(rel), inventory(rel), rel.live()
+    exercise(source, target, state)
+
+
+def exercise(source, target, state):
     before = [state(source),state(target)]
     check(before[0][1]==before[1][1],'different data')
     with socketserver.ThreadingTCPServer(('127.0.0.1',0),Relay) as relay:

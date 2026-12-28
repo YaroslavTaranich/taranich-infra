@@ -7,10 +7,12 @@ import subprocess
 import tarfile
 import tempfile
 from contextlib import contextmanager
+from datetime import datetime, timezone
 
 from backup import ARCHIVES, PARTS, checksum, encode, validate_receipt, MANIFEST
+from backup import freshness, schedule_lock
 from operation import host_lock, publish
-from release_manifest import require
+from release_manifest import read_json, require
 
 LIMIT = 128 * 1024**2
 
@@ -105,3 +107,17 @@ def restore(root, receipt, project, ciphertext, identity, target):
         require(target.project == project, "wrong product")
         files = verify_product(receipt, project, ciphertext, identity)
         target.restore_fresh(files)
+
+
+def scheduled_restore_test(root, ticket, dav, identity, targets, *, clock=lambda: datetime.now(timezone.utc)):
+    """Run trusted fresh-volume adapters on one verified batch under the I4 lock."""
+    with schedule_lock(root, ticket, "restore-test", clock) as now:
+        require(set(targets) == set(PARTS) and all(targets[p].project == p for p in PARTS),
+                "expected isolated targets for every project")
+        require(freshness(root, dav, now) == "ok", "no fresh verified backup")
+        ledger = read_json(root/"i5-receipts.json")
+        receipt = ledger[max(ledger)]
+        for project in PARTS:
+            data = download(dav, receipt, project)
+            targets[project].restore_fresh(verify_product(receipt, project, data, identity))
+        return receipt["batch"]

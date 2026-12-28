@@ -223,6 +223,36 @@ class RoundTrip(unittest.TestCase):
         self.assertEqual(len(self.server.dirs), 2)
         self.assertEqual(b.freshness(self.root, self.dav, NOW), "ok")
 
+    def test_unified_daily_and_weekly_windows(self):
+        from test_restore import tar_bytes
+        from restore import scheduled_restore_test
+        state = self.root / "var/lib/taranich"
+        (self.root / "root").mkdir(mode=0o700, parents=True)
+        paused = b.switch_owner(state, None, "paused")
+        ticket = b.switch_owner(state, paused, "infra")
+        now = datetime(2026, 12, 27, 2, 17, tzinfo=timezone.utc)
+        def source():
+            return nullcontext({p: {n: io.BytesIO(tar_bytes([("x", b"data")])
+                                                 if n.endswith(".tar") else b"PGDMPfixture")
+                                    for n in names} for p, names in b.PARTS.items()})
+        def send():
+            return b.backup(state, self.dav, self.recipient, source, ticket=ticket,
+                            estimate=lambda: ({p: 32768 for p in b.PARTS}, []),
+                            limits=b.Limits(0, 8*b.CHUNK), clock=lambda: now)
+        receipt, _ = send()
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            send()
+        targets = {p: Mock(project=p) for p in b.PARTS}
+        def drill():
+            return scheduled_restore_test(state, ticket, self.dav, self.identity, targets,
+                                          clock=lambda: now + timedelta(hours=1))
+        self.assertEqual(drill(), receipt["batch"])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            drill()
+        for p, target in targets.items():
+            target.restore_fresh.assert_called_once()
+            self.assertEqual(set(target.restore_fresh.call_args.args[0]), set(b.PARTS[p]))
+
     def test_independent_archives(self):
         receipt, removed = self.send()
         self.assertFalse(removed)

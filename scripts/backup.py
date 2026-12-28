@@ -9,10 +9,11 @@ import subprocess
 import tarfile
 import tempfile
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from operation import disk, host_lock, publish
+from operation import disk, host_lock, monino_home, publish
 from release_manifest import MONINO, SMETA, STAGE, HASH, matches, read_json, require
 
 PARTS = {
@@ -265,20 +266,15 @@ def local_evictions(sizes, limits):
 
 
 def backup(root, dav, recipient, capture, *, estimate, limits, rotate_old=False,
-           ticket=None, clock=lambda: datetime.now(timezone.utc)):
+           ticket=None, clock=lambda: datetime.now(timezone.utc), scheduled=False):
     """estimate() returns product byte bounds and (directory, extra bytes) pairs."""
-    with host_lock(root):
-        check_owner(root, ticket)
-        pending = root/"pending.json"
-        require(not pending.exists() and not pending.is_symlink(), "unresolved host operation")
-        require(not any(root.glob("i5-work-*")), "interrupted backup workspace")
+    # A caller cannot opt out of the clock or duplicate guard on the split host.
+    job = "backup" if scheduled or monino_home(root) != root else None
+    with schedule_lock(root, ticket, job, clock) as now:
         path = root/"i5-receipts.json"
         cache = root/"i5-cache"
         require(not path.is_symlink(), "unexpected ledger path")
         receipts = read_json(path) if path.exists() else {}
-        now = clock()
-        require(now.utcoffset() is not None, "timezone required")
-        now = now.astimezone(timezone.utc)
         for key, receipt in receipts.items():
             validate_receipt(key, receipt)
             require(timestamp(key) < now, "clock did not advance")
@@ -344,28 +340,102 @@ def backup(root, dav, recipient, capture, *, estimate, limits, rotate_old=False,
         return receipt, deleted
 
 
-def check_owner(root, ticket):
+def owner_state(root):
     path = root/"i5-owner.json"
     require(not path.is_symlink(), "unsafe scheduler state")
-    if path.exists():
-        current = read_json(path)
-        require(current == ticket and current.get("owner") in ("legacy", "infra")
-                and matches("[0-9a-f]{32}", current.get("generation")), "inactive schedule")
-    else:
-        require(ticket is None, "schedule not initialized")
+    if not path.exists():
+        return None
+    require(path.is_file() and path.stat().st_nlink == 1, "unsafe scheduler file")
+    current = read_json(path)
+    require(set(current) == {"owner", "generation"}
+            and current["owner"] in ("legacy", "infra", "paused")
+            and matches("[0-9a-f]{32}", current["generation"]), "invalid schedule")
+    return current
+
+
+def check_owner(root, ticket, *, handoff=False):
+    current = owner_state(root)
+    require(current == ticket, "inactive schedule")
+    if not handoff:
+        require(current is not None or monino_home(root) == root, "schedule not initialized")
+        require(not current or current["owner"] != "paused", "schedule paused")
     require(not os.path.lexists(root/"i5-frozen.json"), "check writer state")
 
 
 def switch_owner(root, previous, owner):
-    """Compare and swap under the same lock as capture, including queued old ticks."""
+    """Compare and swap. Split hosts must pause before changing schedulers."""
     with host_lock(root):
-        check_owner(root, previous)
+        check_owner(root, previous, handoff=True)
         require(not os.path.lexists(root/"pending.json"), "unresolved operation")
-        require(owner in ("legacy", "infra") and (previous or {}).get("owner") != owner,
-                "invalid handoff")
+        require(not any(root.glob("i5-work-*")), "interrupted backup workspace")
+        old = (previous or {}).get("owner")
+        require(owner in ("legacy", "infra", "paused") and old != owner, "invalid handoff")
+        if monino_home(root) != root:
+            require("paused" in (old, owner), "pause before handoff")
         ticket = dict(owner=owner, generation=uuid.uuid4().hex)
         publish(root/"i5-owner.json", ticket)
         return ticket
+
+
+# Proposed UTC windows for the local rehearsal. No timer is installed.
+WINDOWS = {"backup": (2, 17), "restore-test": (3, 17)}
+
+
+def slot_state(root, job):
+    require(job in WINDOWS, "unknown schedule")
+    path = root / ("i5-slot-" + job + ".json")
+    require(not path.is_symlink(), "unsafe schedule slot")
+    if not path.exists():
+        return None
+    require(path.is_file() and path.stat().st_nlink == 1, "unsafe schedule file")
+    slot = read_json(path)
+    require(set(slot) == {"day", "generation", "status"}
+            and matches("[0-9a-f]{32}", slot["generation"])
+            and matches("[0-9]{4}-[0-9]{2}-[0-9]{2}", slot["day"])
+            and slot["status"] in ("started", "done", "skipped")
+            and datetime.fromisoformat(slot["day"]).date().isoformat() == slot["day"],
+            "invalid schedule slot")
+    return slot
+
+
+def close_interrupted(root, paused, job, day, generation):
+    """After reconciliation only. Do not replay the job or invent a receipt."""
+    with host_lock(root):
+        check_owner(root, paused, handoff=True)
+        require(paused and paused["owner"] == "paused" and not os.path.lexists(root/"pending.json")
+                and not any(root.glob("i5-work-*")), "pause and reconcile first")
+        expected = dict(day=day, generation=generation, status="started")
+        require(slot_state(root, job) == expected, "unexpected slot")
+        publish(root / ("i5-slot-" + job + ".json"), dict(expected, status="skipped"))
+
+
+@contextmanager
+def schedule_lock(root, ticket, job, clock):
+    """Claim at most one slot per UTC date, including across owner changes."""
+    with host_lock(root):
+        check_owner(root, ticket)
+        require(not os.path.lexists(root/"pending.json"), "unresolved host operation")
+        require(not any(root.glob("i5-work-*")), "interrupted backup workspace")
+        now = clock()
+        require(now.utcoffset() is not None, "timezone required")
+        now = now.astimezone(timezone.utc)
+        if job is None:
+            yield now
+            return
+        require(job in WINDOWS and ticket and ticket["owner"] == "infra", "inactive schedule")
+        require(job != "restore-test" or now.weekday() == 6, "not Sunday")
+        start = now.replace(hour=WINDOWS[job][0], minute=WINDOWS[job][1], second=0, microsecond=0)
+        require(start <= now < start + timedelta(hours=1), "outside schedule window")
+        path = root / ("i5-slot-" + job + ".json")
+        day = now.date().isoformat()
+        previous = slot_state(root, job)
+        require(not previous or (previous["status"] != "started" and previous["day"] < day),
+                "duplicate or unresolved schedule slot")
+        slot = dict(day=day, generation=ticket["generation"], status="started")
+        publish(path, slot)
+        # A crash after an external write is ambiguous. Never replay it automatically.
+        yield now
+        publish(path, dict(slot, status="done"))
 
 
 def freshness(root, dav, now):

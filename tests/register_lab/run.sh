@@ -2,12 +2,14 @@
 # Explicit local-only Linux ARM64 lab. No host socket, directories or network in the nested host.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[[ ${1:-} == --isolated-desktop && ( $# == 1 || ( $# == 2 && $2 == --ports ) ) ]]
+[[ ${1:-} == --isolated-desktop && ( $# == 1 || ( $# == 2 && ( $2 == --ports || $2 == --parallel ) ) ) ]]
 steps=(prepare setup restore_copy listeners register return_edge)
 extra=""
 if [[ ${2:-} == --ports ]]; then
     steps=(prepare setup ports)
     extra="openssh-server openssh-client"
+elif [[ ${2:-} == --parallel ]]; then
+    steps=(prepare setup parallel)
 fi
 [[ -z ${DOCKER_HOST:-}${DOCKER_CONTEXT:-}${DOCKER_TLS_VERIFY:-} ]]
 [[ $(docker context show) == desktop-linux ]]

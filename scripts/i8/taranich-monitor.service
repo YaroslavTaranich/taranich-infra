@@ -1,0 +1,19 @@
+[Unit]
+Description=Taranich host resource sample
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=taranich-monitor
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -I -B /opt/taranich/host-v1/server.py collect
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/etc/taranich -/run/docker.sock -/var/lib/taranich
+TimeoutStartSec=35
+Nice=10

@@ -115,6 +115,18 @@ class Operations(unittest.TestCase):
         self.fail(self.a, "blocked")
         self.assertFalse(self.runtime.events)
 
+    def test_candidate_blocks_release_across_split_layout(self):
+        self.state = self.root/"var/lib/taranich"
+        candidate = self.root/"root/monino-tools-infra"
+        candidate.mkdir(mode=0o700, parents=True)
+        for name in ("pending.json", "pending.tmp"):
+            marker = candidate / name
+            marker.touch()
+            with self.assertRaisesRegex(ValueError, "pending candidate"):
+                self.run_op(self.a)
+            self.assertEqual(self.runtime.events, [])
+            marker.unlink()
+
     def test_host_lock_across_processes(self):
         code = """from operation import host_lock, Busy
 from pathlib import Path

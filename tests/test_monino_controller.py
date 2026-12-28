@@ -52,6 +52,25 @@ class Controller(unittest.TestCase):
         self.assertEqual((self.root/"controller/release.py").read_text(), self.a+"release.py")
         self.assertEqual(len((self.root/"controller.jsonl").read_text().splitlines()), 6)
 
+    def test_parallel_state_blocks_controller_switch_in_both_directions(self):
+        self.install(self.a)
+        self.install(self.b)
+        state = self.root / "monino-tools-infra"
+        for dangling in (False, True):
+            if dangling:
+                state.symlink_to("missing")
+            else:
+                state.mkdir()
+            with self.assertRaises(ValueError):
+                self.install(self.a)
+            with self.assertRaises(ValueError):
+                mc.operate(self.root, "rollback")
+            self.assertEqual(mc.selected(self.root), (self.b, self.a))
+            if dangling:
+                state.unlink()
+            else:
+                state.rmdir()
+
     def test_lock(self):
         with mc.host_lock(self.root), self.assertRaises(mc.Busy):
             self.install(self.a)

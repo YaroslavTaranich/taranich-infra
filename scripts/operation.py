@@ -6,6 +6,7 @@ bundle. A host has one private state directory shared by all heavy operations.
 import fcntl
 import json
 import os
+import stat
 import sys
 import tempfile
 import uuid
@@ -27,17 +28,63 @@ class Stopped(RuntimeError):
     pass
 
 
+def monino_home(state):
+    """One fixed layout on the host and under an isolated fixture prefix."""
+    require(".." not in state.parts and state.name != "root", "expected I4 state, not product home")
+    if state.parts[-3:] != ("var", "lib", "taranich"):
+        return state  # Standalone I4/I5 fixtures without a split host layout.
+    home = state.parents[2] / "root"
+    require(not any(p.is_symlink() for p in (state.parent, state.parents[1], home)),
+            "linked host layout")
+    return home
+
+
+def candidate_journal(state):
+    candidate = monino_home(state) / "monino-tools-infra"
+    if os.path.lexists(candidate):
+        info = candidate.lstat()
+        require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+                and not info.st_mode & 0o077, "unsafe candidate root")
+    return candidate / "pending.json", candidate / "pending.tmp"
+
+
 @contextmanager
-def host_lock(root):
+def _exclusive(root):
+    monino_home(root)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not root.is_symlink() and root.stat().st_uid == os.getuid()
             and not root.stat().st_mode & 0o077, "private host directory required")
-    with os.fdopen(os.open(root/"host.lock", os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w") as lock:
+    flags = os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(root/"host.lock", flags, 0o600), "w") as lock:
+        info = os.fstat(lock.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                and info.st_uid == os.getuid() and not info.st_mode & 0o077, "unsafe host lock")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise Busy("host busy") from None
         yield
+
+
+@contextmanager
+def host_lock(root):
+    with _exclusive(root):
+        require(not any(os.path.lexists(p) for p in candidate_journal(root)),
+                "pending candidate operation")
+        yield
+
+
+def recover_candidate(root, controller):
+    """Trusted adapter must perform its own journal, pointer and health checks."""
+    with _exclusive(root):
+        pending, temp = candidate_journal(root)
+        require(not any(os.path.lexists(p) for p in (temp, root/"pending.json", root/"i5-frozen.json")),
+                "ambiguous recovery")
+        require(not pending.is_symlink() and pending.is_file() and pending.stat().st_nlink == 1,
+                "expected candidate journal")
+        require(read_json(pending).get("instance") == "monino-tools-infra", "wrong instance")
+        controller.recover(pending.parent)
+        require(not any(os.path.lexists(p) for p in candidate_journal(root)), "recovery incomplete")
 
 
 def check_space(free, available_inodes, total_inodes, needed):

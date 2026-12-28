@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect Taranich host signals every minute
+
+[Timer]
+OnActiveSec=5s
+OnUnitActiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

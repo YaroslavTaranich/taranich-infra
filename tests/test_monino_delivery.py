@@ -27,6 +27,12 @@ class Delivery(unittest.TestCase):
     def run_stage(self):
         delivery.stage_legacy(self.root, self.source)
 
+    def test_delivery_uses_accepted_parallel_controller(self):
+        self.assertEqual(delivery.COMMIT, "dd738f0d44cb80c5ea23c9a91ef24ebebdb08b28")
+        self.assertEqual(mc.PINS[delivery.COMMIT],
+                         "51483c6dac2b662ab4377a69b7c3ab8160a5e4ad26dce57c4d41093db8118773")
+        self.assertIn("ac7a31b125f165cb369a72ea4dceb9bb51998ec4", mc.PINS)
+
     def test_no_selection_or_legacy_change(self):
         inode = self.link.lstat().st_ino
         with patch.object(mc, "probe"), patch.object(mc, "package"):
@@ -40,7 +46,7 @@ class Delivery(unittest.TestCase):
     def test_conflicts(self):
         with mc.host_lock(self.root), self.assertRaises(mc.Busy):
             self.run_stage()
-        for name in ("pending.json", "i5-frozen.json", "monino-i2", "versions"):
+        for name in ("pending.json", "i5-frozen.json", "monino-i2", "monino-tools-infra", "versions"):
             path = self.root / name
             path.symlink_to(self.root / "missing")
             with self.assertRaises((ValueError, OSError)):
@@ -70,3 +76,105 @@ class Delivery(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "untrusted manifest"):
                 delivery.export(self.source)
         self.assertFalse(self.source.exists())
+
+
+class ParallelDelivery(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "var/lib/taranich"
+        self.root.mkdir(mode=0o700, parents=True)
+        self.home = Path(tmp.name) / "root"
+        self.target = self.home / "monino-tools-releases" / "snapshot" / "release"
+        self.target.mkdir(parents=True)
+        self.link = self.home / "monino-tools-current"
+        self.link.symlink_to(self.target)
+        self.candidate = self.home / "monino-tools-infra"
+        self.source = self.root / "incoming"
+
+    def test_nested_only_and_no_redirection(self):
+        with self.assertRaises(ValueError):
+            delivery.legacy(self.home)
+        for path in (self.target.parent, self.target.parent / "other", self.target / "deeper",
+                     self.target.parent.parent / ".." / "release"):
+            self.link.unlink()
+            self.link.symlink_to(path)
+            with self.assertRaises(ValueError):
+                delivery.nested_current(self.home)
+        self.link.unlink()
+        self.link.symlink_to(self.target.relative_to(self.home))
+        delivery.nested_current(self.home)
+        for directory in (self.target, self.target.parent, self.target.parent.parent):
+            saved = directory.with_name("saved")
+            directory.rename(saved)
+            directory.symlink_to(saved)
+            with self.assertRaises(ValueError):
+                delivery.nested_current(self.home)
+            directory.unlink()
+            saved.rename(directory)
+
+    def test_replaced_release_is_not_success(self):
+        def replace(_):
+            self.target.rename(self.target.with_name("saved"))
+            self.target.mkdir()
+        with patch.object(mc, "stage"), patch.object(mc, "package"), patch.object(mc, "probe", replace):
+            with self.assertRaisesRegex(ValueError, "legacy state changed"):
+                delivery.stage_parallel(self.root, self.source)
+        self.assertFalse((self.root / "controller.jsonl").exists())
+
+    def test_conflicts_before_staging(self):
+        with patch.object(mc, "stage") as stage:
+            for name in ("pending.json", "i5-frozen.json", "monino-i2", "controller",
+                         "monino-tools-infra", "versions", "generations"):
+                path = (self.home if name.startswith("monino-") else self.root) / name
+                path.symlink_to("missing")
+                with self.assertRaises((ValueError, OSError)):
+                    delivery.stage_parallel(self.root, self.source)
+                path.unlink()
+            self.candidate.mkdir(mode=0o700)
+            with self.assertRaises(ValueError):
+                delivery.stage_parallel(self.root, self.source)
+            stage.assert_not_called()
+
+    def test_pending_on_candidate_blocks_both(self):
+        self.candidate.mkdir(mode=0o700)
+        for name in ("pending.json", "pending.tmp"):
+            marker = self.candidate / name
+            marker.symlink_to("missing")
+            for project in ("monino-tools-nginx", "monino-tools-infra"):
+                with self.assertRaisesRegex(ValueError, "pending candidate"):
+                    with delivery.transition_lock(self.root, project):
+                        self.fail("pending state ignored")
+            marker.unlink()
+
+    def test_interprocess_exclusion_and_release(self):
+        code = """
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+from monino_delivery import transition_lock, mc
+try:
+    with transition_lock(Path(sys.argv[2]), sys.argv[3]):
+        pass
+except mc.Busy:
+    sys.exit(23)
+"""
+        def attempt(project):
+            return delivery.subprocess.run(
+                [sys.executable, "-IB", "-c", code, str(Path(delivery.__file__).parent),
+                 str(self.root), project], timeout=10).returncode
+
+        projects = ("monino-tools-nginx", "monino-tools-infra")
+        self.candidate.mkdir(mode=0o700)
+        for owner, other in (projects, projects[::-1]):
+            with delivery.transition_lock(self.root, owner) as path:
+                self.assertEqual(path, self.home / owner)
+                self.assertEqual(attempt(other), 23)
+                with self.assertRaises(mc.Busy):
+                    delivery.stage_parallel(self.root, self.source)
+                with self.assertRaises(mc.Busy):
+                    mc.operate(self.root, "install", self.source, delivery.COMMIT)
+            self.assertEqual(attempt(other), 0)
+        with mc.host_lock(self.root):
+            self.assertEqual(attempt(projects[1]), 23)
+        self.assertEqual(list(self.candidate.iterdir()), [])
