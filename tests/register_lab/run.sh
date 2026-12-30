@@ -2,12 +2,14 @@
 # Explicit local-only Linux ARM64 lab. No host socket, directories or network in the nested host.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[[ ${1:-} == --isolated-desktop && ( $# == 1 || ( $# == 2 && ( $2 == --ports || $2 == --parallel ) ) ) ]]
+[[ ${1:-} == --isolated-desktop && ( $# == 1 || ( $# == 2 && ( $2 == --ports || $2 == --parallel || $2 == --jino || $2 == --final ) ) ) ]]
 steps=(prepare setup restore_copy listeners register return_edge)
 extra=""
-if [[ ${2:-} == --ports ]]; then
-    steps=(prepare setup ports)
+if [[ ${2:-} == --ports || ${2:-} == --jino ]]; then
+    steps=(prepare setup "${2#--}")
     extra="openssh-server openssh-client"
+elif [[ ${2:-} == --final ]]; then
+    steps=(prepare setup restore_copy final)
 elif [[ ${2:-} == --parallel ]]; then
     steps=(prepare setup parallel)
 fi
@@ -85,6 +87,11 @@ docker cp tests/register_lab/. "$cid":/lab/
 docker image save "${images[@]}" | docker exec -i "$cid" docker load --quiet
 if [[ ${2:-} == --ports ]]; then
     docker cp platform/proxy/Caddyfile.monino-transition "$cid":/lab/transition
+elif [[ ${2:-} == --jino || ${2:-} == --final ]]; then
+    docker cp platform/proxy/Caddyfile.monino-jino "$cid":/lab/Caddyfile.jino
+    for module in i8/jino_guard i8/jino_compare i8/jino_observer operation release_manifest releases select_release; do
+        docker cp "scripts/$module.py" "$cid":/lab/
+    done
 fi
 for step in "${steps[@]}"; do
     echo "Step $step"

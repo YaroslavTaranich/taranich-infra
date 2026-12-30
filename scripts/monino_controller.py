@@ -15,9 +15,12 @@ from release_manifest import SHA, digest, matches, require
 ROOT = Path(__file__).resolve().parents[1] / ".local" / "i83-host" / "var/lib/taranich"
 MODES = {"release.py": 0o644, "bundle.py": 0o644, "deploy.sh": 0o755, "rollback.sh": 0o755}
 MANIFEST = "controller.json"
-PARALLEL_COMMIT = "dd738f0d44cb80c5ea23c9a91ef24ebebdb08b28"
+PREPARE_COMMIT = "dd738f0d44cb80c5ea23c9a91ef24ebebdb08b28"
+PARALLEL_COMMIT = "51e4598e89c6e6fbb1f00366ddbb636a3d4d1602"
 PINS = {
     PARALLEL_COMMIT:
+        "e4952cc307ee43ade83a0deec87fa46860fd8c464337f94f815c91e481a5838b",
+    PREPARE_COMMIT:
         "51483c6dac2b662ab4377a69b7c3ab8160a5e4ad26dce57c4d41093db8118773",
     "ac7a31b125f165cb369a72ea4dceb9bb51998ec4":
         "2c9459e2514ce4e1220047ac894559c387cb8698090af938e4dac9fc06ebbfaa",

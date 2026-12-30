@@ -25,8 +25,10 @@ def export(out):
     out.mkdir(mode=0o700)
     for name in ('controller_state.py','controller_package.py'):
         (out/name).write_bytes(git(PRODUCT,'show',TOOLS+':'+name))
-    subprocess.run([sys.executable,'-B',PRODUCT/'controller_package.py','build',out/'controller'],
-                   check=True,stdout=subprocess.DEVNULL)
+    # Run the pinned builder with the product repository as its Git working directory.
+    subprocess.run([sys.executable, '-I', '-B', '-', 'build', out/'controller'],
+                   cwd=PRODUCT, input=git(PRODUCT, 'show', TOOLS+':controller_package.py'),
+                   check=True, stdout=subprocess.DEVNULL)
     package(out/'controller', CONTROLLER)
     for name in MONINO_FILES:
         dest = out/'template'/name
@@ -49,6 +51,4 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('destination', type=Path)
     args = parser.parse_args()
-    require(git(PRODUCT,'show',TOOLS+':controller_package.py') ==
-            (PRODUCT/'controller_package.py').read_bytes(), 'unexpected builder')
     export(args.destination.resolve())
