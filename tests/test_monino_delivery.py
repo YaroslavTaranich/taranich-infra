@@ -28,8 +28,11 @@ class Delivery(unittest.TestCase):
         delivery.stage_legacy(self.root, self.source)
 
     def test_delivery_uses_accepted_parallel_controller(self):
-        self.assertEqual(delivery.COMMIT, "dd738f0d44cb80c5ea23c9a91ef24ebebdb08b28")
+        self.assertEqual(delivery.COMMIT, "51e4598e89c6e6fbb1f00366ddbb636a3d4d1602")
         self.assertEqual(mc.PINS[delivery.COMMIT],
+                         "e4952cc307ee43ade83a0deec87fa46860fd8c464337f94f815c91e481a5838b")
+        self.assertEqual(mc.PREPARE_COMMIT, "dd738f0d44cb80c5ea23c9a91ef24ebebdb08b28")
+        self.assertEqual(mc.PINS[mc.PREPARE_COMMIT],
                          "51483c6dac2b662ab4377a69b7c3ab8160a5e4ad26dce57c4d41093db8118773")
         self.assertIn("ac7a31b125f165cb369a72ea4dceb9bb51998ec4", mc.PINS)
 
@@ -178,3 +181,42 @@ except mc.Busy:
         with mc.host_lock(self.root):
             self.assertEqual(attempt(projects[1]), 23)
         self.assertEqual(list(self.candidate.iterdir()), [])
+
+    def prepare_files(self):
+        (self.root / "versions").mkdir(mode=0o700)
+        self.candidate.mkdir(mode=0o700)
+        for name in ("prepared.json", "runtime.env", "lock"):
+            (self.candidate / name).touch(mode=0o600)
+
+    def test_existing_preparation_has_a_separate_locked_path(self):
+        self.prepare_files()
+        with patch.object(mc, "stage") as stage, patch.object(mc, "package"), \
+                patch.object(mc, "probe"), patch.object(delivery, "_check_prepared_files"):
+            with mc.host_lock(self.root), self.assertRaises(mc.Busy):
+                delivery.stage_prepared(self.root, self.source)
+            with (self.candidate / "lock").open("rb") as lock:
+                delivery.fcntl.flock(lock, delivery.fcntl.LOCK_EX)
+                with self.assertRaises(BlockingIOError):
+                    delivery.stage_prepared(self.root, self.source)
+            for path in (self.candidate / "current", self.candidate / "pending.tmp",
+                         self.root / "controller", self.root / "i5-frozen.json"):
+                path.symlink_to("missing")
+                with self.assertRaises(ValueError):
+                    delivery.stage_prepared(self.root, self.source)
+                path.unlink()
+            stage.assert_not_called()
+            before = delivery._prepared_snapshot(self.candidate)
+            delivery.stage_prepared(self.root, self.source)
+            self.assertEqual(before, delivery._prepared_snapshot(self.candidate))
+            stage.assert_called_once_with(self.root, self.source, delivery.COMMIT)
+            self.assertFalse(os.path.lexists(self.root / "controller"))
+
+    def test_replaced_preparation_not_recorded(self):
+        self.prepare_files()
+        def replace(_):
+            (self.candidate / "prepared.json").write_bytes(b"drift")
+        with patch.object(mc, "stage"), patch.object(mc, "package"), \
+                patch.object(mc, "probe", replace), patch.object(delivery, "_check_prepared_files"):
+            with self.assertRaisesRegex(ValueError, "prepared state changed"):
+                delivery.stage_prepared(self.root, self.source)
+        self.assertFalse((self.root / "controller.jsonl").exists())

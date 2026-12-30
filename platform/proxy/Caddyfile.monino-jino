@@ -1,0 +1,65 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1
+	}
+}
+
+(frozen) {
+	@write not method GET HEAD OPTIONS
+	respond @write 503
+}
+
+(live) {
+	# Only selected after the rollback guard has committed.
+	header -Server
+}
+
+(origin) {
+	@untrusted not remote_ip {$JINO_PROXIES}
+	respond @untrusted 403
+	@insecure not header X-Forwarded-Proto https
+	respond @insecure 403
+	import {$MONINO_PHASE:frozen}
+	@probe header X-Infra-Probe {$MONINO_PROBE}
+	header @probe {
+		X-Infra-Edge {$MONINO_PROBE}
+		Cache-Control "no-store"
+		defer
+	}
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+	}
+	encode zstd gzip
+	reverse_proxy {args[0]} {
+		header_up -Forwarded
+		header_up -X-Infra-Probe
+		header_up -X-Forwarded-Port
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+		header_down -X-Infra-Edge
+	}
+}
+
+http://moninotools.ru {
+	import origin monino-user:3000
+}
+
+http://admin.moninotools.ru {
+	import origin monino-admin:80
+}
+
+http://api.moninotools.ru {
+	import origin monino-api:3000
+}
+
+:80 {
+	respond 404
+}

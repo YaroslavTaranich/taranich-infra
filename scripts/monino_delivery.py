@@ -1,5 +1,6 @@
 """Build from pinned Git blobs and rehearse delivery to a local legacy host."""
 import argparse
+import fcntl
 from contextlib import contextmanager
 import json
 import os
@@ -118,6 +119,79 @@ def stage_parallel(root, source):
                    "unexpected activation")
         mc.append(root / "controller.jsonl", dict(phase="staged", instance="parallel",
                                                 commit=COMMIT, manifest=mc.PINS[COMMIT]))
+
+
+def _prepared_snapshot(candidate):
+    for name in ("current", "pending.json", "pending.tmp", "controller"):
+        mc.require(not os.path.lexists(candidate / name), "candidate already managed or busy")
+    result = []
+    for name in ("runtime.env", "prepared.json", "lock"):
+        path = candidate / name
+        info = path.lstat()
+        mc.require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                   and info.st_nlink == 1 and not info.st_mode & 0o077, "unsafe candidate file")
+        result.append((info.st_dev, info.st_ino, mc.digest(path.read_bytes())))
+    return result
+
+
+def _check_prepared_files(folder, candidate):
+    # Run only the installed, pinned package. No Host, Docker daemon or database.
+    code = """
+import json, re, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import bundle, release as r
+base = Path(sys.argv[2])
+key, ref = r.RESTORE_RELEASE, r.RESTORE_INFRA
+files = base / 'releases' / key
+overlay = base / 'infra' / ref / 'compose.infra.yaml'
+marker = base / ('verified-' + ref)
+for path in (files, overlay, marker):
+    bundle.private_path(base, path)
+data = bundle.verify(files, key)
+bundle.check(r.infra_ref(data, key, overlay) == ref, 'unexpected Infra bundle')
+bundle.check(marker.read_text() == r.CLEAN_SCHEMA, 'verification marker mismatch')
+record = json.loads((base / 'prepared.json').read_text())
+resources = record['resources']
+project = bundle.PARALLEL
+bundle.check(record == dict(instance=project, key=key, infra=ref, resources=resources,
+                            env=bundle.digest(base / 'runtime.env')), 'prepared state mismatch')
+networks = [project + '_app-network', 'edge-monino']
+volumes = [project + '_pgdata', project + '_static-data']
+bundle.check(set(resources) == set(networks + volumes), 'unexpected resources')
+bundle.check(all(re.fullmatch(bundle.HEX, resources[n]) for n in networks)
+             and resources[networks[0]] != resources[networks[1]], 'network identity')
+bundle.check(all(isinstance(resources[n], str) and resources[n].strip() for n in volumes),
+             'volume identity')
+"""
+    subprocess.run([sys.executable, "-I", "-B", "-c", code, str(folder), str(candidate)],
+                   check=True, timeout=20, capture_output=True)
+
+
+def stage_prepared(root, source):
+    """Stage alongside the original controller. Never activate or recreate resources."""
+    with transition_lock(root, "monino-tools-infra") as candidate:
+        versions = root / "versions"
+        info = versions.lstat()
+        mc.require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+                   and not info.st_mode & 0o077, "unsafe versions directory")
+        mc.require(not os.path.lexists(root / "controller"), "controller already selected")
+        before = _prepared_snapshot(candidate)
+        with (candidate / "lock").open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            mc.require(os.path.samestat(os.fstat(lock.fileno()), (candidate / "lock").lstat()),
+                       "candidate lock replaced")
+            mc.package(versions / mc.PREPARE_COMMIT, mc.PREPARE_COMMIT)
+            mc.stage(root, source, COMMIT)
+            installed = versions / COMMIT
+            mc.package(installed, COMMIT)
+            _check_prepared_files(installed, candidate)
+            mc.probe(installed)
+            mc.package(installed, COMMIT)
+            mc.require(before == _prepared_snapshot(candidate)
+                       and not os.path.lexists(root / "controller"), "prepared state changed")
+            mc.append(root / "controller.jsonl", dict(phase="staged", commit=COMMIT,
+                      instance=candidate.name, manifest=mc.PINS[COMMIT]))
 
 
 def _probe_parallel_paths(root):
