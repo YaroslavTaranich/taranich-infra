@@ -1,0 +1,8 @@
+services:
+  user:
+    networks:
+      user-egress: {}
+networks:
+  user-egress:
+    name: monino-user-egress
+    external: true
