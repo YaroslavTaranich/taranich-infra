@@ -1,0 +1,41 @@
+# Source for the shared Jino listener. Render the import before single-file mounting.
+import Caddyfile.monino-jino
+
+http://smeta.4stage.ru {
+	route {
+		@closed expression `"{$MONINO_PHASE:frozen}" != "live"`
+		respond @closed 404
+		@untrusted not remote_ip {$JINO_PROXIES}
+		respond @untrusted 403
+		@insecure not header X-Forwarded-Proto https
+		respond @insecure 403
+		@integration path /api/integration /api/integration/*
+		handle @integration {
+			respond 404
+		}
+		handle {
+			basic_auth {
+				{$MANAGER_BASIC_AUTH_USER} {$MANAGER_BASIC_AUTH_HASH}
+			}
+			header {
+				-Server
+				Cache-Control "private, no-store"
+				X-Content-Type-Options nosniff
+				Referrer-Policy strict-origin-when-cross-origin
+				X-Frame-Options SAMEORIGIN
+			}
+			encode zstd gzip
+			reverse_proxy smeta-manager:3000 {
+				header_up -Authorization
+				header_up -Forwarded
+				header_up -X-Infra-Probe
+				header_up -X-Forwarded-Port
+				header_up X-Real-IP {remote_host}
+				header_up X-Forwarded-For {remote_host}
+				header_up X-Forwarded-Proto https
+				header_up X-Forwarded-Host {host}
+				header_down -X-Infra-Edge
+			}
+		}
+	}
+}
