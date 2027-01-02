@@ -1,0 +1,15 @@
+[Unit]
+Description=Resume I5 writers after an interrupted backup
+After=docker.service
+Requires=docker.service
+ConditionPathExists=/var/lib/taranich/i5-frozen.json
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 -IB /opt/taranich/i5-auto/auto_backup.py recover
+TimeoutStartSec=180
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

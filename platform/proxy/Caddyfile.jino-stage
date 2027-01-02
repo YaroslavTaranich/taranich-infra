@@ -1,0 +1,49 @@
+# Append only after verifying that Jino replaces X-Real-IP and X-Forwarded-Proto.
+(stage_gate) {
+	@untrusted not remote_ip {$JINO_PROXIES}
+	respond @untrusted 403
+	@insecure not header X-Forwarded-Proto https
+	respond @insecure 403
+	@bad_ip not header_regexp stageip X-Real-IP ^[0-9a-fA-F:.]+$
+	respond @bad_ip 403
+	@write not method GET HEAD
+	respond @write 503
+}
+
+(stage_backend) {
+	route {
+		import stage_gate
+		header {
+			-Server
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			X-Frame-Options SAMEORIGIN
+		}
+		encode zstd gzip
+		reverse_proxy {args[0]} {
+			header_up -Forwarded
+			header_up -X-Forwarded-Port
+			header_up -X-Infra-Probe
+			header_up X-Real-IP {http.request.header.X-Real-IP}
+			header_up X-Forwarded-For {http.request.header.X-Real-IP}
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto https
+			header_down -X-Infra-Edge
+		}
+	}
+}
+
+http://4stage.ru {
+	import stage_backend stage-proxy:8080
+}
+
+http://www.4stage.ru {
+	route {
+		import stage_gate
+		redir https://4stage.ru{uri} 308
+	}
+}
+
+http://cms.4stage.ru {
+	import stage_backend stage-cms:3000
+}

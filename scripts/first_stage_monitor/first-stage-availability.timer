@@ -1,0 +1,10 @@
+[Unit]
+Description=Monitor 4stage.ru every five minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

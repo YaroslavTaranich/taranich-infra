@@ -19,6 +19,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"scripts"))
 import backup as b
 from operation import Busy, RESERVE
 
+def fixture_identity():
+    # Match the I5 recipient format with both age 1.1 and age 1.4.
+    help_text = subprocess.run(["age-keygen", "-h"], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT).stdout
+    options = ["-pq=false"] if b"-pq=false" in help_text else []
+    return subprocess.check_output(["age-keygen", *options], stderr=subprocess.DEVNULL)
+
+
 NOW = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
 
 
@@ -174,7 +182,7 @@ class Policy(unittest.TestCase):
 class RoundTrip(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.identity = subprocess.check_output(["age-keygen"], stderr=subprocess.DEVNULL)
+        cls.identity = fixture_identity()
         cls.recipient = subprocess.check_output(["age-keygen", "-y"], input=cls.identity).decode().strip()
         cls.server = HTTPServer(("127.0.0.1", 0), Handler)
         cls.addClassCleanup(cls.server.server_close)

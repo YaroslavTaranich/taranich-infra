@@ -1,0 +1,17 @@
+[Unit]
+Description=Check public HTTPS pages and sitemap of 4stage.ru
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/first-stage-monitor/check.py
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=-/etc/taranich -/run/docker.sock -/var/lib/taranich
+TimeoutStartSec=80

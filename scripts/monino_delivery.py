@@ -16,23 +16,25 @@ COMMIT = mc.PARALLEL_COMMIT
 PRODUCT = Path(__file__).resolve().parents[2] / "monino-tools-nginx"
 
 
-def export(destination, repo=PRODUCT):
+def export(destination, repo=PRODUCT, *, commit=None):
     """Publish only a complete, independently verified directory."""
+    commit = COMMIT if commit is None else commit
+    mc.require(commit in mc.PINS, "unapproved controller")
     mc.require(not os.path.lexists(destination), "destination exists")
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         folder = Path(tmp)
         hashes = {}
         for name, mode in mc.MODES.items():
             raw = subprocess.check_output(
-                ["git", "--no-replace-objects", "-C", repo, "cat-file", "blob", COMMIT + ":" + name])
+                ["git", "--no-replace-objects", "-C", repo, "cat-file", "blob", commit + ":" + name])
             (folder / name).write_bytes(raw)
             (folder / name).chmod(mode)
             hashes[name] = mc.digest(raw)
-        manifest = dict(schema="monino-controller/v1", commit=COMMIT, files=hashes)
+        manifest = dict(schema="monino-controller/v1", commit=commit, files=hashes)
         path = folder / mc.MANIFEST
         path.write_bytes((json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n").encode())
         path.chmod(0o644)
-        mc.package(folder, COMMIT)
+        mc.package(folder, commit)
         folder.rename(destination)
 
 
@@ -259,11 +261,12 @@ def rehearse(source, *, parallel=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["build", "rehearse", "rehearse-parallel"])
+    parser.add_argument("action", choices=["build", "build-egress", "rehearse", "rehearse-parallel"])
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
-    if args.action == "build":
-        export(args.folder)
+    revision = mc.EGRESS_COMMIT if args.action == "build-egress" else COMMIT
+    if args.action in ("build", "build-egress"):
+        export(args.folder, commit=revision)
     else:
         rehearse(args.folder, parallel=args.action == "rehearse-parallel")
-    print(args.action, COMMIT, mc.PINS[COMMIT], "OK")
+    print(args.action, revision, mc.PINS[revision], "OK")

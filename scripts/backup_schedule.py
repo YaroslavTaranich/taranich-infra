@@ -15,7 +15,8 @@ def status(state):
     with host_lock(state):
         slots = {job: slot_state(state, job) for job in WINDOWS}
         ticket = owner_state(state)
-        blocked = (any(os.path.lexists(state / name) for name in ("pending.json", "i5-frozen.json"))
+        blocked = (any(os.path.lexists(state / name) for name in ("pending.json", "pending.tmp", "i5-frozen.json"))
+                   or any(slot and slot["status"] == "started" for slot in slots.values())
                    or any(state.glob("i5-work-*")))
         return dict(ticket=ticket, slots=slots, windows_utc=WINDOWS, host_blocked=blocked,
                     owner_enabled=bool(ticket and ticket["owner"] == "infra"))
