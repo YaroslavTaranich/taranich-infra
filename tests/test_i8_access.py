@@ -83,3 +83,19 @@ class Access(unittest.TestCase):
         if path.name == "known_hosts":
             return "[sample.jino.ru]:2222 test"
         return path.read_bytes().decode()
+
+    def test_probe_uses_latest_run_then_attempt_and_rejects_ambiguity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/"first-stage"
+            folder.mkdir()
+            for version, run, attempt in [("z", 3, 1), ("a", 3, 2), ("y", 2, 9)]:
+                images = {str(i): "ghcr.io/yaroslavtaranich/image-"+str(i)+"@sha256:"+str(attempt)*64
+                          for i in range(7)}
+                entry = dict(target="local", run_id=run, attempt=attempt,
+                             manifest=dict(version=version, project=folder.name, images=images))
+                (folder/(version+".json")).write_text(json.dumps(entry))
+            self.assertEqual(set(mac.probe_images(folder.parent).values()), {"2"*64})
+            entry["manifest"]["version"] = "duplicate"
+            (folder/"duplicate.json").write_text(json.dumps(entry))
+            with self.assertRaises(ValueError):
+                mac.probe_images(folder.parent)

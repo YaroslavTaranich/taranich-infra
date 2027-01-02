@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily encrypted backup for Infra generation %i
+
+[Timer]
+OnCalendar=*-*-* 02:37:00 UTC
+AccuracySec=1min
+Persistent=false
+Unit=taranich-backup@%i.service
+
+[Install]
+WantedBy=timers.target

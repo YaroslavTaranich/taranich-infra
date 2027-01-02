@@ -1,0 +1,24 @@
+{
+  "target": "local",
+  "manifest": {
+    "format": "infra/v1",
+    "project": "first-stage",
+    "config_sha256": "6a771b1c20542bf80d587a98b93c3dbe1eeefaf30d292ce48536b90fa008cbdc",
+    "override_sha256": "bf8ddffbbd12566026b236acf86a1f74afce5cc3b3dac28d86846bf9b57f6406",
+    "build_domain": "cms.4stage.ru",
+    "platform": null,
+    "version": "5b82e8d40f6350e47b098749a61bd8923492da4d-53269355750-1",
+    "commit": "5b82e8d40f6350e47b098749a61bd8923492da4d",
+    "api": "4stage-page-leads-v1",
+    "schema_sha256": "64d7dc186878a344ba8589f0fdf89ac4ad9a855c4e45e98c1f9b7996487e8e18",
+    "images": {
+      "web": "ghcr.io/yaroslavtaranich/4stage-web@sha256:1909c995e60f87fa7cd35003084e99a4f1360fb1cf9acafed034adf347d16a21",
+      "cms": "ghcr.io/yaroslavtaranich/4stage-cms@sha256:501b648ea55967d5ab53ecf1891bcc9b5f5bac3acbd3dd824918209e4191576c",
+      "migrate": "ghcr.io/yaroslavtaranich/4stage-migrate@sha256:a5d42d3d2ebca31eb86593ff2f67bcaffa6fb8189583884d5b81b0e37679b5da"
+    }
+  },
+  "run_id": 53269355750,
+  "attempt": 1,
+  "artifact_id": 18458705430,
+  "archive_sha256": "8a8694ac815dc62883e4a7bf4497016ddacf1bb8b5994fecf8414bc79087086d"
+}

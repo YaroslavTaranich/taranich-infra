@@ -1,0 +1,24 @@
+{
+  "target": "production",
+  "manifest": {
+    "format": "infra/v1",
+    "project": "monino-tools-nginx",
+    "config_sha256": "755c0e47e8feeae9ae7e4fddb2b5d47e22efeb8896f21219cf7e09732fc84bd2",
+    "override_sha256": "6a61477a6594d720bd58bb024b23071c5f3fec622062aae7558d0cb11ac9f31e",
+    "build_domain": null,
+    "platform": "linux/amd64",
+    "version": "2026.12.31.1",
+    "commit": "844cbe0e4031841d11dd9f5a6e3103d5a1e1b8de",
+    "images": {
+      "admin": "ghcr.io/yaroslavtaranich/monino-tools-admin@sha256:d96a089d203321c7e2c4df5f5714e5560c73e7d6205161009718b7bb84b464bd",
+      "api": "ghcr.io/yaroslavtaranich/monino-tools-api@sha256:6229ed47f6051507b0e4647a36cd55c37b3ad90c68cadbe614ae40d658c8b67c",
+      "user": "ghcr.io/yaroslavtaranich/monino-tools-user@sha256:fa571695c358423358159ed45de360047c58900c7983e2f034f5f69a75928975"
+    },
+    "api": "gallery-v2",
+    "schema_sha256": "4218660ab302b15a9a6f54de333de577c5661e2706bb53441ed71f8706ef1b99"
+  },
+  "run_id": 53012751521,
+  "attempt": 1,
+  "artifact_id": 18351293092,
+  "archive_sha256": "872ebdc38105edea605170f8d821dfa06837ef029754f130d9b25be24b022318"
+}

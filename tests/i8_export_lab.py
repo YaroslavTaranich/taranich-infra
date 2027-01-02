@@ -6,6 +6,9 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/i8"))
 import rehearse_restore as lab
 import export_backup as exp
+import auto_backup as auto
+from unittest.mock import patch
+import time
 
 
 class Fixture(lab.Source):
@@ -20,9 +23,22 @@ class Fixture(lab.Source):
             assert "fenced" in str(exc)
         else:
             raise RuntimeError("accepted active writers")
-        self.stop()
-        self.check_stopped()
-        with exp.capture(self.docker, projects) as products:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.object(exp, "capture", side_effect=ValueError("fixture fault")):
+                try:
+                    with auto.snapshot(root, self.docker, projects, "a"*32):
+                        raise AssertionError("accepted failed snapshot")
+                except ValueError as exc:
+                    assert str(exc) == "fixture fault"
+            assert not (root/auto.MARKER).exists()
+            assert auto.inspect(self.docker, projects)[3]
+            print("writers recovered after capture failure", flush=True)
+            start = time.monotonic()
+            with auto.snapshot(root, self.docker, projects, "b"*32) as products:
+                print("snapshot including resume", round(time.monotonic()-start, 2), flush=True)
+                assert not (root/auto.MARKER).exists()
+                assert auto.inspect(self.docker, projects)[3]
             for project, parts in products.items():
                 for name, stream in parts.items():
                     if name.endswith(".tar"):

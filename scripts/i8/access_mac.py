@@ -38,21 +38,41 @@ def github():
         conn.close()
 
 
-def main():
-    warnings.simplefilter("error", getpass.GetPassWarning)
-    ssh = Path.home() / ".ssh"
-    entries = {l.split()[0] for l in (ssh / "known_hosts").read_text().splitlines()
-               if l.startswith("[") and "jino" in l}
-    host, port = re.fullmatch(r"\[([a-zA-Z0-9.-]+)\]:(\d+)", only(entries)).groups()
+def probe_images(catalog):
+    """Probe one release per product by latest local run and attempt, independent of production."""
     images = {}
-    for path in (HERE.parents[1] / "environments/local/releases").glob("*/*.json"):
-        for ref in json.loads(path.read_text())["manifest"]["images"].values():
+    latest = {}
+    seen = set()
+    for path in catalog.glob("*/*.json"):
+        entry = json.loads(path.read_text())
+        manifest = entry["manifest"]
+        project = path.parent.name
+        rank = (entry["run_id"], entry["attempt"])
+        if (entry["target"] != "local" or manifest["project"] != project
+                or manifest["version"] != path.stem or (project, rank) in seen
+                or not all(type(n) is int and n > 0 for n in rank)):
+            raise ValueError("invalid release identity")
+        seen.add((project, rank))
+        if project not in latest or rank > latest[project][0]:
+            latest[project] = rank, manifest
+    for _, manifest in latest.values():
+        for ref in manifest["images"].values():
             package, digest = re.fullmatch(r"ghcr.io/yaroslavtaranich/([a-z0-9-]+)@sha256:([a-f0-9]{64})", ref).groups()
             if package in images:
                 raise ValueError()
             images[package] = digest
     if len(images) != 7:
         raise ValueError()
+    return images
+
+
+def main():
+    warnings.simplefilter("error", getpass.GetPassWarning)
+    ssh = Path.home() / ".ssh"
+    entries = {l.split()[0] for l in (ssh / "known_hosts").read_text().splitlines()
+               if l.startswith("[") and "jino" in l}
+    host, port = re.fullmatch(r"\[([a-zA-Z0-9.-]+)\]:(\d+)", only(entries)).groups()
+    images = probe_images(HERE.parents[1] / "environments/local/releases")
     payload = dict(images=images, ghcr=None, webdav=None)
     if sys.argv[1:] != ["--verify"]:
         if not sys.stdin.isatty() or sys.argv[1:]:

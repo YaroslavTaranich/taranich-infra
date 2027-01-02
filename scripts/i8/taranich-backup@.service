@@ -1,0 +1,17 @@
+[Unit]
+Description=Common backup of three Taranich products
+After=docker.service network-online.target taranich-backup-recover.service
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 -IB /opt/taranich/i5-auto/auto_backup.py run %i
+ExecStopPost=/usr/bin/python3 -IB /opt/taranich/i5-auto/auto_backup.py post %i
+TimeoutStartSec=25min
+TimeoutStopSec=180
+Restart=no
+NoNewPrivileges=yes
+PrivateTmp=yes
+LimitCORE=0

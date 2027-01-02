@@ -98,6 +98,22 @@ class SplitHost(unittest.TestCase):
         with self.assertRaises(ValueError):
             backup_schedule.status(self.state)
 
+    def test_temporary_host_journal_and_other_job_block_capture(self):
+        marker = self.state / "pending.tmp"
+        marker.symlink_to("missing")
+        with self.assertRaisesRegex(ValueError, "host operation"), b.schedule_lock(
+                self.state, self.ticket, "backup", lambda: NOW):
+            self.fail()
+        marker.unlink()
+        with self.assertRaises(RuntimeError), b.schedule_lock(
+                self.state, self.ticket, "restore-test", lambda: NOW + timedelta(hours=1)):
+            raise RuntimeError("killed")
+        self.assertTrue(backup_schedule.status(self.state)["host_blocked"])
+        with self.assertRaisesRegex(ValueError, "unresolved"), b.schedule_lock(
+                self.state, self.ticket, "backup", lambda: NOW + timedelta(days=1)):
+            self.fail()
+        self.assertIsNone(b.slot_state(self.state, "backup"))
+
     def test_pause_generation_and_slots(self):
         def tick(ticket, instant=NOW):
             with b.schedule_lock(self.state, ticket, "backup", lambda: instant):

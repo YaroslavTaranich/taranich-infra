@@ -5,10 +5,15 @@ import io
 import json
 from pathlib import Path
 import stat
+import time
 import xml.etree.ElementTree as ET
 
 import backup as b
 from release_manifest import require
+
+
+class TransientDAV(OSError):
+    """Retry only a read. Never replay an ambiguous write."""
 
 
 class Yandex(b.LocalDAV):
@@ -74,6 +79,9 @@ class Yandex(b.LocalDAV):
                        "Content-Type": "application/octet-stream"}
 
         def consume(response):
+            if (response.status in (408, 423, 425, 429) or 500 <= response.status <= 599
+                    or (method == "GET" and response.status == 404 and self.created == batch)):
+                raise TransientDAV(method + " HTTP " + str(response.status))
             require(response.status == (200 if method == "GET" else 201),
                     "%s HTTP %d" % (method, response.status))
             if method == "GET":
@@ -85,7 +93,21 @@ class Yandex(b.LocalDAV):
                     sink.write(data)
             return response.getheader("ETag", "")
 
-        result = self._send(method, batch + "/" + name, headers, body, consume)
+        # Only a GET can be repeated. Check the exact bytes from this process,
+        # including when the server finishes storing a PUT after the response.
+        delays = iter((3, 10, 25))
+        while True:
+            try:
+                result = self._send(method, batch + "/" + name, headers, body, consume)
+                break
+            except (OSError, http.client.IncompleteRead):
+                if method == "PUT":
+                    result = self.request("GET", batch, name, expected=expected)
+                    break
+                delay = next(delays, None)
+                if method != "GET" or delay is None or self.created != batch:
+                    raise
+                time.sleep(delay)
         if method == "MKCOL":
             self.created = batch
         if method == "PUT":

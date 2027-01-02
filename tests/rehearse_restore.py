@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 import threading
 
-from test_backup import Handler, HTTPServer, b
+from test_backup import Handler, HTTPServer, b, fixture_identity
 from restore import download, fenced_capture, restore, unpack
 from release_manifest import require
 
@@ -178,7 +178,7 @@ class Target(ProductStand):
 
 
 def main(images, root, server):
-    identity = subprocess.check_output(["age-keygen"], stderr=subprocess.DEVNULL)
+    identity = fixture_identity()
     source = Source(images)
     source.root = root
     source.recipient = subprocess.check_output(["age-keygen", "-y"], input=identity).decode().strip()

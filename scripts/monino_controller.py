@@ -17,7 +17,10 @@ MODES = {"release.py": 0o644, "bundle.py": 0o644, "deploy.sh": 0o755, "rollback.
 MANIFEST = "controller.json"
 PREPARE_COMMIT = "dd738f0d44cb80c5ea23c9a91ef24ebebdb08b28"
 PARALLEL_COMMIT = "51e4598e89c6e6fbb1f00366ddbb636a3d4d1602"
+EGRESS_COMMIT = "844cbe0e4031841d11dd9f5a6e3103d5a1e1b8de"
 PINS = {
+    EGRESS_COMMIT:
+        "35f07078f7ee47ae8a2a8509a53dfd2f91429ecc2b0123ab83bee1c67d12d7c7",
     PARALLEL_COMMIT:
         "e4952cc307ee43ade83a0deec87fa46860fd8c464337f94f815c91e481a5838b",
     PREPARE_COMMIT:

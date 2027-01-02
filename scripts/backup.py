@@ -377,7 +377,7 @@ def switch_owner(root, previous, owner):
         return ticket
 
 
-# Proposed UTC windows for the local rehearsal. No timer is installed.
+# UTC admission windows. Timer installation is a separate operation.
 WINDOWS = {"backup": (2, 17), "restore-test": (3, 17)}
 
 
@@ -414,7 +414,8 @@ def schedule_lock(root, ticket, job, clock):
     """Claim at most one slot per UTC date, including across owner changes."""
     with host_lock(root):
         check_owner(root, ticket)
-        require(not os.path.lexists(root/"pending.json"), "unresolved host operation")
+        require(not any(os.path.lexists(root/name) for name in ("pending.json", "pending.tmp")),
+                "unresolved host operation")
         require(not any(root.glob("i5-work-*")), "interrupted backup workspace")
         now = clock()
         require(now.utcoffset() is not None, "timezone required")
@@ -423,6 +424,10 @@ def schedule_lock(root, ticket, job, clock):
             yield now
             return
         require(job in WINDOWS and ticket and ticket["owner"] == "infra", "inactive schedule")
+        for other in WINDOWS:
+            if other != job:
+                require((slot_state(root, other) or {}).get("status") != "started",
+                        "unresolved schedule slot")
         require(job != "restore-test" or now.weekday() == 6, "not Sunday")
         start = now.replace(hour=WINDOWS[job][0], minute=WINDOWS[job][1], second=0, microsecond=0)
         require(start <= now < start + timedelta(hours=1), "outside schedule window")
